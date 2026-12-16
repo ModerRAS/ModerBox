@@ -283,19 +283,22 @@ jobs:
           $release = Invoke-RestMethod -Method Post -Uri "$repoApi/releases" -Headers $headers -ContentType "application/json" -Body $payload
           Write-Host "Created draft release $tag"
         } catch {
-          $existing = Invoke-RestMethod -Method Get -Uri "$repoApi/releases/tags/$tag" -Headers $headers
+          $allReleases = Invoke-RestMethod -Method Get -Uri "$repoApi/releases?per_page=100" -Headers $headers
+          $existing = @($allReleases | Where-Object { $_.tag_name -eq $tag }) | Select-Object -First 1
+          if (-not $existing) { throw }
           $updatePayload = @{ name = $releaseName; body = $notesBody; draft = $true } | ConvertTo-Json
           $release = Invoke-RestMethod -Method Patch -Uri "$repoApi/releases/$($existing.id)" -Headers $headers -ContentType "application/json" -Body $updatePayload
           Write-Host "Updated draft release $tag"
         }
+        $releaseId = $release.id
+        $releaseUploadUrl = ($release.upload_url -replace '\{.*$', '')
         function Upload-ReleaseAsset {
           param([string]$AssetName, [string]$FilePath, [string]$ContentType)
-          $fresh = Invoke-RestMethod -Method Get -Uri "$repoApi/releases/tags/$tag" -Headers $headers
+          $fresh = Invoke-RestMethod -Method Get -Uri "$repoApi/releases/$releaseId" -Headers $headers
           foreach ($asset in @($fresh.assets | Where-Object { $_.name -eq $AssetName })) {
             Invoke-RestMethod -Method Delete -Uri "$repoApi/releases/assets/$($asset.id)" -Headers $headers | Out-Null
           }
-          $uploadUrl = ($fresh.upload_url -replace '\{.*$', '')
-          $assetUploadUri = $uploadUrl + "?name=" + [uri]::EscapeDataString($AssetName)
+          $assetUploadUri = $releaseUploadUrl + "?name=" + [uri]::EscapeDataString($AssetName)
           Invoke-RestMethod -Method Post -Uri $assetUploadUri -Headers $headers -ContentType $ContentType -InFile $FilePath | Out-Null
           Write-Host "Uploaded $AssetName"
         }
@@ -312,6 +315,6 @@ jobs:
         Upload-ReleaseAsset -AssetName $manifestName -FilePath (Join-Path $distDir $manifestName) -ContentType "application/json"
         Upload-ReleaseAsset -AssetName $env:CLI_ASSET -FilePath $cliZipPath -ContentType "application/zip"
         Upload-ReleaseAsset -AssetName "ModerBox.MCP.zip" -FilePath $mcpZipPath -ContentType "application/zip"
-        $freshRelease = Invoke-RestMethod -Method Get -Uri "$repoApi/releases/tags/$tag" -Headers $headers
-        Invoke-RestMethod -Method Patch -Uri "$repoApi/releases/$($freshRelease.id)" -Headers $headers -ContentType "application/json" -Body (@{ draft = $false } | ConvertTo-Json) | Out-Null
+        $freshRelease = Invoke-RestMethod -Method Get -Uri "$repoApi/releases/$releaseId" -Headers $headers
+        Invoke-RestMethod -Method Patch -Uri "$repoApi/releases/$releaseId" -Headers $headers -ContentType "application/json" -Body (@{ draft = $false } | ConvertTo-Json) | Out-Null
         Write-Host "Published release $tag"
