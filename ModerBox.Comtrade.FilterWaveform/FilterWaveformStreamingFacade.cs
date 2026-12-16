@@ -1,7 +1,7 @@
 using ModerBox.Common;
 using ModerBox.Comtrade.FilterWaveform.Storage;
-using Microsoft.EntityFrameworkCore;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -15,23 +15,16 @@ namespace ModerBox.Comtrade.FilterWaveform {
         string? Message = null);
 
     public static class FilterWaveformStreamingFacade {
-        internal static System.Collections.Generic.HashSet<string> BuildSkipSet(FilterWaveformResultDbContext dbForSkip) {
-            var processedFiles = dbForSkip.ProcessedFiles
-                .AsNoTracking()
-                .Select(p => new { p.CfgPath, p.Status })
-                .ToList();
-
+        internal static HashSet<string> BuildSkipSet(FilterWaveformDatabase dbForSkip) {
+            var processedFiles = dbForSkip.GetProcessedFiles();
             var processedCfgPaths = processedFiles
                 .Where(p => p.Status == ProcessedComtradeFileStatus.Processed)
                 .Select(p => p.CfgPath)
                 .ToList();
 
-            var processedHasResults = dbForSkip.Results
-                .AsNoTracking()
-                .Where(r => r.SourceCfgPath != null && processedCfgPaths.Contains(r.SourceCfgPath))
-                .Select(r => r.SourceCfgPath!)
-                .Distinct()
-                .ToList()
+            var resultSourceCfgPaths = new HashSet<string>(dbForSkip.GetDistinctSourceCfgPaths(), StringComparer.Ordinal);
+            var processedHasResults = processedCfgPaths
+                .Where(resultSourceCfgPaths.Contains)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
             return processedFiles
@@ -60,8 +53,10 @@ namespace ModerBox.Comtrade.FilterWaveform {
             await using var store = new FilterWaveformResultStore(sqlitePath);
             await store.InitializeAsync(overwriteExisting: needResetDb);
 
-            using var dbForSkip = FilterWaveformResultDbContext.Create(sqlitePath);
-            var processedSet = BuildSkipSet(dbForSkip);
+            HashSet<string> processedSet;
+            using (var dbForSkip = new FilterWaveformDatabase(sqlitePath)) {
+                processedSet = BuildSkipSet(dbForSkip);
+            }
 
             parser.AllDataPath = parser.AllDataPath
                 .Where(p => !processedSet.Contains(p))
@@ -183,8 +178,9 @@ namespace ModerBox.Comtrade.FilterWaveform {
             }
 
             try {
-                using var probe = FilterWaveformResultDbContext.Create(sqlitePath);
-                _ = probe.ProcessedFiles.AsNoTracking().Select(p => p.Id).Take(1).ToList();
+                using var probe = new FilterWaveformDatabase(sqlitePath);
+                using var command = probe.CreateProbeCommand("SELECT \"Id\" FROM \"filter_waveform_processed_files\" LIMIT 1");
+                command.ExecuteScalar();
                 return false;
             } catch {
                 // 旧库可能缺少新表（EnsureCreated 不会补齐），直接重建避免运行时崩溃
@@ -192,7 +188,7 @@ namespace ModerBox.Comtrade.FilterWaveform {
             }
         }
 
-        private static async Task PrepareSqliteAsync(string sqlitePath, bool overwriteExisting) {
+        private static Task PrepareSqliteAsync(string sqlitePath, bool overwriteExisting) {
             var dir = Path.GetDirectoryName(sqlitePath);
             if (!string.IsNullOrWhiteSpace(dir)) {
                 Directory.CreateDirectory(dir);
@@ -202,31 +198,24 @@ namespace ModerBox.Comtrade.FilterWaveform {
                 File.Delete(sqlitePath);
             }
 
-            using var db = FilterWaveformResultDbContext.Create(sqlitePath);
-            await db.Database.EnsureCreatedAsync();
+            using var db = new FilterWaveformDatabase(sqlitePath);
+            db.EnsureCreated();
             db.EnsureCompatibleSchema();
+            return Task.CompletedTask;
         }
 
-        private static async Task DeleteExistingResultsForCfgAsync(string sqlitePath, string cfgPath) {
-            using var db = FilterWaveformResultDbContext.Create(sqlitePath);
+        private static Task DeleteExistingResultsForCfgAsync(string sqlitePath, string cfgPath) {
+            using var db = new FilterWaveformDatabase(sqlitePath);
             db.EnsureCompatibleSchema();
-            var existing = await db.Results
-                .Where(r => r.SourceCfgPath == cfgPath)
-                .ToListAsync();
-
-            if (existing.Count == 0) {
-                return;
-            }
-
-            db.Results.RemoveRange(existing);
-            await db.SaveChangesAsync();
+            db.DeleteResultsBySourceCfgPath(cfgPath);
+            return Task.CompletedTask;
         }
 
         private static async Task<string?> WriteResultArtifactsAsync(
             ComtradeInfo info,
             ACFilterSheetSpec spec,
             string targetFolder,
-            System.Collections.Generic.IReadOnlyDictionary<string, ACFilter> filtersByName) {
+            IReadOnlyDictionary<string, ACFilter> filtersByName) {
             if (spec.SignalPicture is null || spec.SignalPicture.Length == 0) {
                 return null;
             }
@@ -247,12 +236,11 @@ namespace ModerBox.Comtrade.FilterWaveform {
         }
 
         private static void ExportExcelFromSqlite(string sqlitePath, string targetExcelFile) {
-            using var db = FilterWaveformResultDbContext.Create(sqlitePath);
+            using var db = new FilterWaveformDatabase(sqlitePath);
+            db.EnsureCompatibleSchema();
             var writer = new DataWriter();
             writer.WriteACFilterWaveformSwitchIntervalData(
-                db.Results
-                    .OrderBy(r => r.Time)
-                    .ThenBy(r => r.Name),
+                db.GetResultsOrderedByTimeAndName(),
                 "分合闸动作时间");
             writer.SaveAs(targetExcelFile);
         }

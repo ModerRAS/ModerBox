@@ -1,5 +1,5 @@
 using ModerBox.Common;
-using Newtonsoft.Json;
+using System.Text.Json;
 using SkiaSharp;
 using System;
 using System.Collections.Concurrent;
@@ -82,7 +82,7 @@ namespace ModerBox.Comtrade.FilterWaveform {
         /// </summary>
         public async Task GetFilterData() {
             var dataJson = await File.ReadAllTextAsync(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ACFilterData.json"));
-            ACFilterData = JsonConvert.DeserializeObject<List<ACFilter>>(dataJson) ?? new List<ACFilter>();
+            ACFilterData = JsonSerializer.Deserialize(dataJson, ACFilterDataJsonContext.Default.ListACFilter) ?? new List<ACFilter>();
 
             _filtersByPhaseASwitchClose.Clear();
             foreach (var f in ACFilterData) {

@@ -1,11 +1,10 @@
-﻿using ModerBox.Common;
+using ModerBox.Common;
 using ModerBox.Comtrade.FilterWaveform.Storage;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using Microsoft.EntityFrameworkCore;
 
 namespace ModerBox.Comtrade.FilterWaveform {
     /// <summary>
@@ -68,7 +67,7 @@ namespace ModerBox.Comtrade.FilterWaveform {
         /// <summary>
         /// 【流式】从 SQLite/EF Core 查询结果直接写入工作表（逐行写入，不构建大 List）。
         /// </summary>
-        public static void WriteACFilterWaveformSwitchIntervalData(this DataWriter dataWriter, IQueryable<FilterWaveformResultEntity> query, string sheetName) {
+        public static void WriteACFilterWaveformSwitchIntervalData(this DataWriter dataWriter, IEnumerable<FilterWaveformResultEntity> query, string sheetName) {
             var worksheet = dataWriter.Workbook.Worksheets.Add(sheetName);
 
             var headers = new[] {
@@ -95,7 +94,7 @@ namespace ModerBox.Comtrade.FilterWaveform {
             }
 
             var rowIndex = 2;
-            foreach (var r in query.AsNoTracking()) {
+            foreach (var r in query) {
                 worksheet.Cell(rowIndex, 1).Value = r.Name;
                 worksheet.Cell(rowIndex, 2).Value = r.SwitchType == SwitchType.Open ? "分闸" : "合闸";
                 worksheet.Cell(rowIndex, 3).Value = r.Time.ToString("yyyy/MM/dd HH:mm:ss.fff");

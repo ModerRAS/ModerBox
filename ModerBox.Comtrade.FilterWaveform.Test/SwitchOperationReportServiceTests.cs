@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using ModerBox.Comtrade.FilterWaveform;
 using ModerBox.Comtrade.FilterWaveform.Storage;
@@ -202,9 +202,9 @@ namespace ModerBox.Comtrade.FilterWaveform.Test {
             var dbPath = Path.Combine(Path.GetTempPath(), $"test_db_{Guid.NewGuid()}.sqlite");
             try {
                 // Create and populate a test database
-                using (var db = FilterWaveformResultDbContext.Create(dbPath)) {
-                    db.Database.EnsureCreated();
-                    db.Results.Add(new FilterWaveformResultEntity {
+                using (var db = new FilterWaveformDatabase(dbPath)) {
+                    db.EnsureCreated();
+                    db.AddResult(new FilterWaveformResultEntity {
                         Name = "T611",
                         Time = new DateTime(2026, 1, 26, 22, 38, 0),
                         SwitchType = SwitchType.Open,
@@ -213,7 +213,7 @@ namespace ModerBox.Comtrade.FilterWaveform.Test {
                         PhaseBTimeInterval = 2.6,
                         PhaseCTimeInterval = 9.0
                     });
-                    db.Results.Add(new FilterWaveformResultEntity {
+                    db.AddResult(new FilterWaveformResultEntity {
                         Name = "T611",
                         Time = new DateTime(2026, 2, 15, 10, 0, 0),
                         SwitchType = SwitchType.Open,
@@ -222,7 +222,6 @@ namespace ModerBox.Comtrade.FilterWaveform.Test {
                         PhaseBTimeInterval = 2.0,
                         PhaseCTimeInterval = 3.0
                     });
-                    db.SaveChanges();
                 }
 
                 // Query with a range that includes only the first result
@@ -254,7 +253,7 @@ namespace ModerBox.Comtrade.FilterWaveform.Test {
                 Assert.AreEqual("T611", result.OpenRows[0].SwitchName);
                 Assert.AreEqual(new DateTime(2026, 5, 13, 9, 8, 44, 405), result.OpenRows[0].Operations[0].Time);
 
-                using var db = FilterWaveformResultDbContext.Create(dbPath);
+                using var db = new FilterWaveformDatabase(dbPath);
                 var columns = GetResultTableColumns(db);
                 foreach (var expectedColumn in new[] {
                     "PhaseAHasArcReignition",
@@ -277,9 +276,9 @@ namespace ModerBox.Comtrade.FilterWaveform.Test {
                 var db1Path = Path.Combine(tempDir, "db1.sqlite");
                 var db2Path = Path.Combine(tempDir, "db2.sqlite");
 
-                using (var db = FilterWaveformResultDbContext.Create(db1Path)) {
-                    db.Database.EnsureCreated();
-                    db.Results.Add(new FilterWaveformResultEntity {
+                using (var db = new FilterWaveformDatabase(db1Path)) {
+                    db.EnsureCreated();
+                    db.AddResult(new FilterWaveformResultEntity {
                         Name = "T611",
                         Time = new DateTime(2026, 1, 26, 22, 38, 0),
                         SwitchType = SwitchType.Open,
@@ -288,12 +287,11 @@ namespace ModerBox.Comtrade.FilterWaveform.Test {
                         PhaseBTimeInterval = 2.6,
                         PhaseCTimeInterval = 9.0
                     });
-                    db.SaveChanges();
                 }
 
-                using (var db = FilterWaveformResultDbContext.Create(db2Path)) {
-                    db.Database.EnsureCreated();
-                    db.Results.Add(new FilterWaveformResultEntity {
+                using (var db = new FilterWaveformDatabase(db2Path)) {
+                    db.EnsureCreated();
+                    db.AddResult(new FilterWaveformResultEntity {
                         Name = "T621",
                         Time = new DateTime(2026, 1, 27, 10, 0, 0),
                         SwitchType = SwitchType.Close,
@@ -302,7 +300,6 @@ namespace ModerBox.Comtrade.FilterWaveform.Test {
                         PhaseBTimeInterval = 4.8,
                         PhaseCTimeInterval = 4.5
                     });
-                    db.SaveChanges();
                 }
 
                 var result = SwitchOperationReportService.QueryReport(
@@ -324,12 +321,11 @@ namespace ModerBox.Comtrade.FilterWaveform.Test {
         public void GetAllSwitchNamesFromSingleDb_ReturnsDistinctSortedNames() {
             var dbPath = Path.Combine(Path.GetTempPath(), $"test_switch_names_{Guid.NewGuid()}.sqlite");
             try {
-                using (var db = FilterWaveformResultDbContext.Create(dbPath)) {
-                    db.Database.EnsureCreated();
-                    db.Results.Add(CreateEntity("T621", SwitchType.Open, new DateTime(2026, 1, 26), 1, 1, 1));
-                    db.Results.Add(CreateEntity("T611", SwitchType.Close, new DateTime(2026, 1, 27), 1, 1, 1));
-                    db.Results.Add(CreateEntity("T611", SwitchType.Open, new DateTime(2026, 1, 28), 2, 2, 2));
-                    db.SaveChanges();
+                using (var db = new FilterWaveformDatabase(dbPath)) {
+                    db.EnsureCreated();
+                    db.AddResult(CreateEntity("T621", SwitchType.Open, new DateTime(2026, 1, 26), 1, 1, 1));
+                    db.AddResult(CreateEntity("T611", SwitchType.Close, new DateTime(2026, 1, 27), 1, 1, 1));
+                    db.AddResult(CreateEntity("T611", SwitchType.Open, new DateTime(2026, 1, 28), 2, 2, 2));
                 }
 
                 var result = SwitchOperationReportService.GetAllSwitchNamesFromSingleDb(dbPath);
@@ -497,8 +493,7 @@ namespace ModerBox.Comtrade.FilterWaveform.Test {
         }
 
         private static void CreateLegacyReportDatabase(string dbPath) {
-            using var db = FilterWaveformResultDbContext.Create(dbPath);
-            var connection = db.Database.GetDbConnection();
+            using var connection = new SqliteConnection($"Data Source={dbPath};Pooling=False");
             connection.Open();
             try {
                 using var command = connection.CreateCommand();
@@ -562,22 +557,8 @@ namespace ModerBox.Comtrade.FilterWaveform.Test {
             }
         }
 
-        private static List<string> GetResultTableColumns(FilterWaveformResultDbContext db) {
-            var connection = db.Database.GetDbConnection();
-            connection.Open();
-            try {
-                using var command = connection.CreateCommand();
-                command.CommandText = """PRAGMA table_info("filter_waveform_results")""";
-                using var reader = command.ExecuteReader();
-                var columns = new List<string>();
-                while (reader.Read()) {
-                    columns.Add(reader.GetString(1));
-                }
-
-                return columns;
-            } finally {
-                connection.Close();
-            }
+        private static List<string> GetResultTableColumns(FilterWaveformDatabase db) {
+            return db.GetResultTableColumns().ToList();
         }
 
         private static FilterWaveformResultEntity CreateEntity(
