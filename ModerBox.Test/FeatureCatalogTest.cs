@@ -48,20 +48,32 @@ namespace ModerBox.Test {
             Assert.IsTrue(ViewLocator.HasMapping(typeof(FeatureHostViewModel)));
             Assert.IsTrue(ViewLocator.HasMapping(typeof(HomePageViewModel)));
             Assert.IsTrue(ViewLocator.HasMapping(typeof(ContributionCalculationViewModel)));
+            Assert.IsTrue(ViewLocator.HasMapping(typeof(SettingsPageViewModel)));
         }
 
         [TestMethod]
-        public void MainWindow_StartsOnHome_WithThreeNavigationItems() {
+        public void MainWindow_StartsOnHome_WithFourNavigationItems() {
             var viewModel = new MainWindowViewModel();
 
             CollectionAssert.AreEqual(
-                new[] { "首页", "滤波器分合闸波形分析", "零散功能" },
+                new[] { "首页", "滤波器分合闸波形分析", "零散功能", "设置" },
                 viewModel.NavigationItems.Select(item => item.Title).ToArray());
             Assert.AreEqual("首页", viewModel.SelectedNavigation.Title);
             Assert.IsTrue(Enum.TryParse<Symbol>(viewModel.NavigationItems[2].Icon, out _));
+            Assert.IsTrue(Enum.TryParse<Symbol>(viewModel.NavigationItems[3].Icon, out _));
             var launcher = (LauncherViewModel)viewModel.CurrentContent;
             Assert.IsTrue(launcher.IsHome);
             Assert.AreEqual(13, launcher.Sections.Sum(section => section.Cards.Count));
+        }
+
+        [TestMethod]
+        public void MainWindow_SelectSettings_ShowsSettingsPage() {
+            var viewModel = new MainWindowViewModel();
+
+            viewModel.SelectedNavigation = viewModel.NavigationItems[3];
+
+            Assert.AreEqual("设置", viewModel.SelectedNavigation.Title);
+            Assert.IsTrue(viewModel.CurrentContent is SettingsPageViewModel);
         }
     }
 }

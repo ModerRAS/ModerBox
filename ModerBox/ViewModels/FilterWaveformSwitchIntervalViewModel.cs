@@ -1,4 +1,4 @@
-﻿using Avalonia;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
@@ -193,6 +193,15 @@ namespace ModerBox.ViewModels {
             private set => this.RaiseAndSetIfChanged(ref _realtimeStatusText, value);
         }
 
+        private bool _autoStartRealtime = true;
+        public bool AutoStartRealtime {
+            get => _autoStartRealtime;
+            set {
+                this.RaiseAndSetIfChanged(ref _autoStartRealtime, value);
+                if (_settingsLoaded) SaveSettings();
+            }
+        }
+
         public bool CanStartSchedule => !IsScheduleRunning && !IsRealtimeRunning && !string.IsNullOrWhiteSpace(SourceFolder) && !string.IsNullOrWhiteSpace(TargetFile);
         public bool CanStopSchedule => IsScheduleRunning;
         public bool CanStartRealtime => !IsRealtimeRunning && !IsScheduleRunning && !string.IsNullOrWhiteSpace(SourceFolder) && !string.IsNullOrWhiteSpace(TargetFile);
@@ -245,6 +254,9 @@ namespace ModerBox.ViewModels {
             StartRealtime = ReactiveCommand.CreateFromTask(StartRealtimeTask, canStartRealtime);
             StopRealtime = ReactiveCommand.CreateFromTask(StopRealtimeTask, canStopRealtime);
             LoadSettings();
+            if (AutoStartRealtime) {
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = AutoStartRealtimeAsync());
+            }
         }
 
         private async Task SelectSourceTask() {
@@ -362,6 +374,23 @@ namespace ModerBox.ViewModels {
             RealtimeStatusText = "实时监视已停止";
         }
 
+        private async Task AutoStartRealtimeAsync() {
+            try {
+                if (!AutoStartRealtime || IsRealtimeRunning || IsScheduleRunning) {
+                    return;
+                }
+
+                if (string.IsNullOrWhiteSpace(SourceFolder) || string.IsNullOrWhiteSpace(TargetFile)) {
+                    RealtimeStatusText = "实时监视未自动启动：请先配置波形路径和输出路径";
+                    return;
+                }
+
+                await StartRealtimeTask();
+            } catch (Exception ex) {
+                RealtimeStatusText = $"实时监视自动启动失败: {ex.Message}";
+            }
+        }
+
         private async Task<IStorageFolder?> DoOpenFolderPickerAsync() {
             // For learning purposes, we opted to directly get the reference
             // for StorageProvider APIs here inside the ViewModel.
@@ -434,6 +463,7 @@ namespace ModerBox.ViewModels {
                         if (saved.RealtimeQuietMinutes.HasValue) {
                             RealtimeQuietMinutes = saved.RealtimeQuietMinutes.Value;
                         }
+                        AutoStartRealtime = saved.AutoStartRealtime;
                     }
                 }
             } catch { }
@@ -457,7 +487,8 @@ namespace ModerBox.ViewModels {
                     ScheduleWeekDay = SelectedWeekDay.Value,
                     ScheduleHour = ScheduleHour,
                     ScheduleMinute = ScheduleMinute,
-                    RealtimeQuietMinutes = RealtimeQuietMinutes
+                    RealtimeQuietMinutes = RealtimeQuietMinutes,
+                    AutoStartRealtime = AutoStartRealtime
                 };
                 var json = System.Text.Json.JsonSerializer.Serialize(data);
                 File.WriteAllText(_settingsPath, json);
@@ -484,6 +515,7 @@ namespace ModerBox.ViewModels {
             public int? ScheduleHour { get; set; }
             public int? ScheduleMinute { get; set; }
             public int? RealtimeQuietMinutes { get; set; }
+            public bool AutoStartRealtime { get; set; } = true;
         }
 
         public readonly record struct ScheduleModeOption(string Display, ScheduleRecurrence Value) {

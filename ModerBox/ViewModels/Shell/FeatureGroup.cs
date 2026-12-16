@@ -2,6 +2,7 @@ namespace ModerBox.ViewModels {
     public enum FeatureGroup {
         Home,
         FilterSwitch,
-        Scattered
+        Scattered,
+        Settings
     }
 }
