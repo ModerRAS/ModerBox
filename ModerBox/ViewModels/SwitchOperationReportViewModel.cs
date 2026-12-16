@@ -132,7 +132,10 @@ namespace ModerBox.ViewModels {
         /// </summary>
         public DateTimeOffset? StartDate {
             get => _startDate;
-            set => this.RaiseAndSetIfChanged(ref _startDate, value);
+            set {
+                this.RaiseAndSetIfChanged(ref _startDate, value);
+                this.RaisePropertyChanged(nameof(SelectedTimeRangeText));
+            }
         }
 
         /// <summary>
@@ -140,7 +143,10 @@ namespace ModerBox.ViewModels {
         /// </summary>
         public TimeSpan? StartTime {
             get => _startTime;
-            set => this.RaiseAndSetIfChanged(ref _startTime, value);
+            set {
+                this.RaiseAndSetIfChanged(ref _startTime, value);
+                this.RaisePropertyChanged(nameof(SelectedTimeRangeText));
+            }
         }
 
         /// <summary>
@@ -148,7 +154,10 @@ namespace ModerBox.ViewModels {
         /// </summary>
         public DateTimeOffset? EndDate {
             get => _endDate;
-            set => this.RaiseAndSetIfChanged(ref _endDate, value);
+            set {
+                this.RaiseAndSetIfChanged(ref _endDate, value);
+                this.RaisePropertyChanged(nameof(SelectedTimeRangeText));
+            }
         }
 
         /// <summary>
@@ -156,7 +165,24 @@ namespace ModerBox.ViewModels {
         /// </summary>
         public TimeSpan? EndTime {
             get => _endTime;
-            set => this.RaiseAndSetIfChanged(ref _endTime, value);
+            set {
+                this.RaiseAndSetIfChanged(ref _endTime, value);
+                this.RaisePropertyChanged(nameof(SelectedTimeRangeText));
+            }
+        }
+
+        /// <summary>
+        /// 当前选择的查询时间范围（界面展示用，帮助确认选择已生效）。
+        /// </summary>
+        public string SelectedTimeRangeText {
+            get {
+                if (StartDate == null || StartTime == null || EndDate == null || EndTime == null) {
+                    return "当前查询范围：未设置完整";
+                }
+                var start = StartDate.Value.Date + StartTime.Value;
+                var end = EndDate.Value.Date + EndTime.Value;
+                return $"当前查询范围：{start:yyyy-MM-dd HH:mm:ss} ~ {end:yyyy-MM-dd HH:mm:ss}";
+            }
         }
 
         /// <summary>
@@ -307,6 +333,10 @@ namespace ModerBox.ViewModels {
                 return;
             }
 
+            // TimePicker 只能精确到秒，把结束时间包含到所选秒的末尾，避免漏掉带小数秒的记录。
+            var endQuery = endDateTime.AddSeconds(1).AddTicks(-1);
+            var rangeText = $"{startDateTime:yyyy-MM-dd HH:mm:ss} ~ {endDateTime:yyyy-MM-dd HH:mm:ss}";
+
             IsRunning = true;
             StatusMessage = "正在导出...";
 
@@ -322,7 +352,7 @@ namespace ModerBox.ViewModels {
                         .ToList();
 
                     reportData = SwitchOperationReportService.QueryReportFromSingleDb(
-                        DbFile, startDateTime, endDateTime, configs);
+                        DbFile, startDateTime, endQuery, configs);
 
                     var writer = new DataWriter();
                     writer.WriteSwitchOperationReport(reportData, "分合闸操作报表");
@@ -332,8 +362,8 @@ namespace ModerBox.ViewModels {
                 var openCount = reportData?.OpenRows.Count ?? 0;
                 var closeCount = reportData?.CloseRows.Count ?? 0;
                 StatusMessage = openCount == 0 && closeCount == 0
-                    ? "导出完成，但当前时间范围内没有匹配记录，请检查时间范围和 SQLite 数据库文件是否正确"
-                    : $"导出完成！分闸开关 {openCount} 个，合闸开关 {closeCount} 个";
+                    ? $"导出完成，但 {rangeText} 范围内没有匹配记录，请检查时间范围和 SQLite 数据库文件是否正确"
+                    : $"导出完成！（{rangeText}）分闸开关 {openCount} 个，合闸开关 {closeCount} 个";
                 TargetFile.OpenFileWithExplorer();
             } catch (Exception ex) {
                 StatusMessage = $"导出失败: {ex.Message}";

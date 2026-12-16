@@ -50,16 +50,27 @@
                         <StackPanel>
                             <TextBlock Text="开始时间"/>
                             <DatePicker SelectedDate="{Binding StartDate}" Margin="0,5,0,0"/>
-                            <TimePicker SelectedTime="{Binding StartTime}" Margin="0,5,0,0"/>
+                            <TimePicker SelectedTime="{Binding StartTime}"
+                                        UseSeconds="True"
+                                        ClockIdentifier="24HourClock"
+                                        Margin="0,5,0,0"/>
                         </StackPanel>
 
                         <StackPanel>
                             <TextBlock Text="结束时间"/>
                             <DatePicker SelectedDate="{Binding EndDate}" Margin="0,5,0,0"/>
-                            <TimePicker SelectedTime="{Binding EndTime}" Margin="0,5,0,0"/>
+                            <TimePicker SelectedTime="{Binding EndTime}"
+                                        UseSeconds="True"
+                                        ClockIdentifier="24HourClock"
+                                        Margin="0,5,0,0"/>
                         </StackPanel>
                     </StackPanel>
 
+                    <TextBlock Text="{Binding SelectedTimeRangeText}"
+                               FontWeight="SemiBold"/>
+                    <TextBlock Text="提示：在日期/时间下拉面板中选择后，需要点击面板中的 ✓ 按钮确认；点击面板外会取消本次选择。"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"/>
                     <TextBlock Text="将导出选定时间范围内每个开关的最后七次分闸和合闸记录"
                                TextWrapping="Wrap"
                                Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"/>
