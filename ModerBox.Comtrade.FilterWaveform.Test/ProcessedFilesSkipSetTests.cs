@@ -53,7 +53,7 @@ namespace ModerBox.Comtrade.FilterWaveform.Test {
         }
 
         [TestMethod]
-        public void BuildSkipSet_SkippedNoMatch_ShouldSkip() {
+        public void BuildSkipSet_SkippedNoMatch_ShouldNotSkip() {
             var dbPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"mb_skip_{System.Guid.NewGuid():N}.sqlite");
             try {
                 using (var db = new FilterWaveformDatabase(dbPath)) {
@@ -66,7 +66,7 @@ namespace ModerBox.Comtrade.FilterWaveform.Test {
                     });
 
                     var skip = FilterWaveformStreamingFacade.BuildSkipSet(db);
-                    Assert.IsTrue(skip.Contains("b.cfg"), "SkippedNoMatch should be skipped.");
+                    Assert.IsFalse(skip.Contains("b.cfg"), "SkippedNoMatch should be retried so files skipped by an old recognition bug can be picked up again.");
                 }
             } finally {
                 try { System.IO.File.Delete(dbPath); } catch { }
@@ -74,7 +74,7 @@ namespace ModerBox.Comtrade.FilterWaveform.Test {
         }
 
         [TestMethod]
-        public void BuildSkipSet_ProcessedNoResult_ShouldSkip() {
+        public void BuildSkipSet_ProcessedNoResult_ShouldNotSkip() {
             var dbPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"mb_skip_{System.Guid.NewGuid():N}.sqlite");
             try {
                 using (var db = new FilterWaveformDatabase(dbPath)) {
@@ -87,7 +87,7 @@ namespace ModerBox.Comtrade.FilterWaveform.Test {
                     });
 
                     var skip = FilterWaveformStreamingFacade.BuildSkipSet(db);
-                    Assert.IsTrue(skip.Contains("c.cfg"), "ProcessedNoResult should be skipped.");
+                    Assert.IsFalse(skip.Contains("c.cfg"), "ProcessedNoResult should be retried until a result is produced.");
                 }
             } finally {
                 try { System.IO.File.Delete(dbPath); } catch { }

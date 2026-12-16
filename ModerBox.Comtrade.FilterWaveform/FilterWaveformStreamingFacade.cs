@@ -16,24 +16,10 @@ namespace ModerBox.Comtrade.FilterWaveform {
 
     public static class FilterWaveformStreamingFacade {
         internal static HashSet<string> BuildSkipSet(FilterWaveformDatabase dbForSkip) {
-            var processedFiles = dbForSkip.GetProcessedFiles();
-            var processedCfgPaths = processedFiles
-                .Where(p => p.Status == ProcessedComtradeFileStatus.Processed)
-                .Select(p => p.CfgPath)
-                .ToList();
-
-            var resultSourceCfgPaths = new HashSet<string>(dbForSkip.GetDistinctSourceCfgPaths(), StringComparer.Ordinal);
-            var processedHasResults = processedCfgPaths
-                .Where(resultSourceCfgPaths.Contains)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-            return processedFiles
-                .Where(p =>
-                    p.Status == ProcessedComtradeFileStatus.SkippedNoMatch ||
-                    p.Status == ProcessedComtradeFileStatus.ProcessedNoResult ||
-                    (p.Status == ProcessedComtradeFileStatus.Processed && processedHasResults.Contains(p.CfgPath)))
-                .Select(p => p.CfgPath)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            // 仅跳过已经产出结果的波形文件。
+            // 之前因识别规则缺陷而被记为 SkippedNoMatch / ProcessedNoResult 的文件
+            // （以及处理失败的文件）没有结果记录，重新扫描时必须再次检查并入库。
+            return new HashSet<string>(dbForSkip.GetDistinctSourceCfgPaths(), StringComparer.OrdinalIgnoreCase);
         }
 
         public static async Task ExecuteToExcelWithSqliteAsync(
