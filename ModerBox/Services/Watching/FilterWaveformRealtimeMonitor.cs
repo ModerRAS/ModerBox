@@ -220,9 +220,13 @@ namespace ModerBox.Services.Watching {
 
                     _progress?.Invoke(100, 100);
                     _status?.Invoke(BuildResultMessage(result));
+                } catch (FilterWaveformExcelExportException ex) {
+                    _progress?.Invoke(100, 100);
+                    _status?.Invoke($"{ex.Message} 文件: {Path.GetFileName(cfgPath)}");
                 } catch (OperationCanceledException) {
                     return;
                 } catch (Exception ex) {
+                    FilterWaveformLog.Error(_targetFile, $"实时处理失败：{Path.GetFileName(cfgPath)}，{ex.Message}", ex);
                     _status?.Invoke($"实时处理失败: {Path.GetFileName(cfgPath)}，{ex.Message}");
                 } finally {
                     _queuedOrRunning.TryRemove(cfgPath, out _);

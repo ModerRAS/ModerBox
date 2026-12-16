@@ -193,6 +193,12 @@ namespace ModerBox.ViewModels {
             private set => this.RaiseAndSetIfChanged(ref _realtimeStatusText, value);
         }
 
+        private string _runStatusText = string.Empty;
+        public string RunStatusText {
+            get => _runStatusText;
+            private set => this.RaiseAndSetIfChanged(ref _runStatusText, value);
+        }
+
         private bool _autoStartRealtime = true;
         public bool AutoStartRealtime {
             get => _autoStartRealtime;
@@ -285,6 +291,7 @@ namespace ModerBox.ViewModels {
 
         private async Task RunCalculateInternalAsync(bool openExplorerAfterDone) {
             Progress = 0;
+            RunStatusText = "正在处理...";
             await Task.Run(async () => {
                 try {
                     await FilterWaveformStreamingFacade.ExecuteToExcelWithSqliteAsync(
@@ -296,10 +303,15 @@ namespace ModerBox.ViewModels {
                         (processed, total) => Progress = (int)(processed * 100.0 / Math.Max(1, total)));
 
                     Progress = ProgressMax;
+                    RunStatusText = "处理完成";
                     if (openExplorerAfterDone) {
                         TargetFile.OpenFileWithExplorer();
                     }
-                } catch {
+                } catch (FilterWaveformExcelExportException ex) {
+                    RunStatusText = ex.Message;
+                } catch (Exception ex) {
+                    RunStatusText = $"处理失败: {ex.Message}";
+                    FilterWaveformLog.Error(TargetFile, $"批量处理失败：{ex.Message}", ex);
                 }
             });
         }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -25,6 +25,12 @@ namespace ModerBox.Comtrade.FilterWaveform {
                     return a;
                 }
             }
+            var normalizedName = ChannelNameMatcher.Normalize(ACFilterData);
+            foreach (var a in DData) {
+                if (string.Equals(ChannelNameMatcher.Normalize(a.Name), normalizedName, StringComparison.Ordinal)) {
+                    return a;
+                }
+            }
             return null;
         }
         /// <summary>
@@ -36,6 +42,12 @@ namespace ModerBox.Comtrade.FilterWaveform {
         public static AnalogInfo GetACFilterAnalog(this List<AnalogInfo> AData, string ACFilterData) {
             foreach (var a in AData) {
                 if (a.Name.Equals(ACFilterData)) {
+                    return a;
+                }
+            }
+            var normalizedName = ChannelNameMatcher.Normalize(ACFilterData);
+            foreach (var a in AData) {
+                if (string.Equals(ChannelNameMatcher.Normalize(a.Name), normalizedName, StringComparison.Ordinal)) {
                     return a;
                 }
             }

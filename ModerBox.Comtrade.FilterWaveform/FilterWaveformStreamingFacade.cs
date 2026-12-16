@@ -107,7 +107,7 @@ namespace ModerBox.Comtrade.FilterWaveform {
 
             await store.CompleteAsync();
 
-            ExportExcelFromSqlite(sqlitePath, targetExcelFile);
+            ExportExcelAfterSqlite(sqlitePath, targetExcelFile);
         }
 
         public static async Task<FilterWaveformSingleProcessResult> ProcessSingleCfgWithSqliteAsync(
@@ -167,7 +167,7 @@ namespace ModerBox.Comtrade.FilterWaveform {
             await store.CompleteAsync();
 
             if (exportExcelAfterProcessing) {
-                ExportExcelFromSqlite(sqlitePath, targetExcelFile);
+                ExportExcelAfterSqlite(sqlitePath, targetExcelFile);
             }
 
             return new FilterWaveformSingleProcessResult(
@@ -255,6 +255,18 @@ namespace ModerBox.Comtrade.FilterWaveform {
                     .ThenBy(r => r.Name),
                 "分合闸动作时间");
             writer.SaveAs(targetExcelFile);
+        }
+
+        private static void ExportExcelAfterSqlite(string sqlitePath, string targetExcelFile) {
+            try {
+                ExportExcelFromSqlite(sqlitePath, targetExcelFile);
+            } catch (Exception ex) {
+                FilterWaveformLog.Error(
+                    targetExcelFile,
+                    $"SQLite 已更新，但导出 Excel 失败（目标文件可能被占用）。目标文件：{targetExcelFile}；SQLite：{sqlitePath}",
+                    ex);
+                throw new FilterWaveformExcelExportException(targetExcelFile, sqlitePath, ex);
+            }
         }
     }
 }

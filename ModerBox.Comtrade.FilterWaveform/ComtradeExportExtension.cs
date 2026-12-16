@@ -20,35 +20,39 @@ namespace ModerBox.Comtrade.FilterWaveform {
 
             // 预构建通道名称到索引的字典，避免多次线性搜索
             var analogIndexMap = new Dictionary<string, int>(sourceComtrade.AData.Count);
+            var normalizedAnalogIndexMap = new Dictionary<string, int>(sourceComtrade.AData.Count);
             for (int i = 0; i < sourceComtrade.AData.Count; i++) {
                 analogIndexMap.TryAdd(sourceComtrade.AData[i].Name, i);
+                normalizedAnalogIndexMap.TryAdd(ChannelNameMatcher.Normalize(sourceComtrade.AData[i].Name), i);
             }
 
             var digitalIndexMap = new Dictionary<string, int>(sourceComtrade.DData.Count);
+            var normalizedDigitalIndexMap = new Dictionary<string, int>(sourceComtrade.DData.Count);
             for (int i = 0; i < sourceComtrade.DData.Count; i++) {
                 digitalIndexMap.TryAdd(sourceComtrade.DData[i].Name, i);
+                normalizedDigitalIndexMap.TryAdd(ChannelNameMatcher.Normalize(sourceComtrade.DData[i].Name), i);
             }
 
             var analogChannels = new List<ChannelSelection>();
             var digitalChannels = new List<ChannelSelection>();
 
             // 三相交流电压
-            AddIfFound(analogIndexMap, filter.PhaseAVoltageWave, true, analogChannels);
-            AddIfFound(analogIndexMap, filter.PhaseBVoltageWave, true, analogChannels);
-            AddIfFound(analogIndexMap, filter.PhaseCVoltageWave, true, analogChannels);
+            AddIfFound(analogIndexMap, normalizedAnalogIndexMap, filter.PhaseAVoltageWave, true, analogChannels);
+            AddIfFound(analogIndexMap, normalizedAnalogIndexMap, filter.PhaseBVoltageWave, true, analogChannels);
+            AddIfFound(analogIndexMap, normalizedAnalogIndexMap, filter.PhaseCVoltageWave, true, analogChannels);
 
             // 三相滤波器电流
-            AddIfFound(analogIndexMap, filter.PhaseACurrentWave, true, analogChannels);
-            AddIfFound(analogIndexMap, filter.PhaseBCurrentWave, true, analogChannels);
-            AddIfFound(analogIndexMap, filter.PhaseCCurrentWave, true, analogChannels);
+            AddIfFound(analogIndexMap, normalizedAnalogIndexMap, filter.PhaseACurrentWave, true, analogChannels);
+            AddIfFound(analogIndexMap, normalizedAnalogIndexMap, filter.PhaseBCurrentWave, true, analogChannels);
+            AddIfFound(analogIndexMap, normalizedAnalogIndexMap, filter.PhaseCCurrentWave, true, analogChannels);
 
             // 分合闸开关量
-            AddIfFound(digitalIndexMap, filter.PhaseASwitchClose, false, digitalChannels);
-            AddIfFound(digitalIndexMap, filter.PhaseBSwitchClose, false, digitalChannels);
-            AddIfFound(digitalIndexMap, filter.PhaseCSwitchClose, false, digitalChannels);
-            AddIfFound(digitalIndexMap, filter.PhaseASwitchOpen, false, digitalChannels);
-            AddIfFound(digitalIndexMap, filter.PhaseBSwitchOpen, false, digitalChannels);
-            AddIfFound(digitalIndexMap, filter.PhaseCSwitchOpen, false, digitalChannels);
+            AddIfFound(digitalIndexMap, normalizedDigitalIndexMap, filter.PhaseASwitchClose, false, digitalChannels);
+            AddIfFound(digitalIndexMap, normalizedDigitalIndexMap, filter.PhaseBSwitchClose, false, digitalChannels);
+            AddIfFound(digitalIndexMap, normalizedDigitalIndexMap, filter.PhaseCSwitchClose, false, digitalChannels);
+            AddIfFound(digitalIndexMap, normalizedDigitalIndexMap, filter.PhaseASwitchOpen, false, digitalChannels);
+            AddIfFound(digitalIndexMap, normalizedDigitalIndexMap, filter.PhaseBSwitchOpen, false, digitalChannels);
+            AddIfFound(digitalIndexMap, normalizedDigitalIndexMap, filter.PhaseCSwitchOpen, false, digitalChannels);
 
             var options = new ExportOptions {
                 OutputPath = outputBasePath,
@@ -62,10 +66,13 @@ namespace ModerBox.Comtrade.FilterWaveform {
             await ComtradeExportService.ExportAsync(sourceComtrade, options);
         }
 
-        private static void AddIfFound(Dictionary<string, int> indexMap, string channelName, bool isAnalog, List<ChannelSelection> list) {
-            if (indexMap.TryGetValue(channelName, out var index)) {
-                list.Add(new ChannelSelection { OriginalIndex = index, IsAnalog = isAnalog });
+        private static void AddIfFound(Dictionary<string, int> indexMap, Dictionary<string, int> normalizedIndexMap,
+            string channelName, bool isAnalog, List<ChannelSelection> list) {
+            if (!indexMap.TryGetValue(channelName, out var index) &&
+                !normalizedIndexMap.TryGetValue(ChannelNameMatcher.Normalize(channelName), out index)) {
+                return;
             }
+            list.Add(new ChannelSelection { OriginalIndex = index, IsAnalog = isAnalog });
         }
     }
 }
