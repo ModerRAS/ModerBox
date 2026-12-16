@@ -7,6 +7,12 @@ using System.Threading.Tasks;
 
 namespace ModerBox.ViewModels {
     public class SettingsPageViewModel : ViewModelBase {
+#if MODERBOX_NATIVE_AOT
+        private const string UpdateChannel = "nativeaot";
+#else
+        private const string UpdateChannel = "nightly";
+#endif
+
         public ReactiveCommand<Unit, Unit> CheckUpdate { get; }
         public ReactiveCommand<Unit, Unit> CheckUpdateBackRoute { get; }
 
@@ -76,7 +82,7 @@ namespace ModerBox.ViewModels {
             try {
                 await Util.UpdateMyApp((s) => {
                     Log = s;
-                });
+                }, UpdateChannel);
             } catch {
                 Log = "检查失败";
             }
@@ -86,7 +92,7 @@ namespace ModerBox.ViewModels {
             try {
                 await Util.UpdateMyAppBackRoute((s) => {
                     Log = s;
-                });
+                }, UpdateChannel);
             } catch {
                 Log = "检查失败";
             }

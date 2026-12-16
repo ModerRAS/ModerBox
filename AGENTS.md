@@ -174,5 +174,5 @@ dotnet run --project ModerBox.Cli -- harmonic --source "C:\data" --target "resul
 
 ## NOTES
 - GBK encoding support for COMTRADE files
-- Uses Velopack for auto-updates
+- Uses Inno Setup for the Windows installer; in-app updates check GitHub Releases and the mirror manifest
 - CI: GitHub Actions with nightly releases to R2 storage

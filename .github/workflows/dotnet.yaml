@@ -9,12 +9,20 @@ jobs:
   build-and-test:
     permissions: write-all # Needed for artifact uploads
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
     - name: Checkout Repository
       uses: actions/checkout@v4
       with:
-        # Velopack requires full history to determine version
+        # Release notes require full history
         fetch-depth: 0
+    - name: Compute version
+      id: version
+      shell: pwsh
+      run: |
+        $version = Get-Date -Format "yyyy.M.$env:GITHUB_RUN_NUMBER"
+        "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
     - name: Install .NET
       uses: actions/setup-dotnet@v4
       with:
@@ -85,244 +93,161 @@ jobs:
     - name: Publish Application (${{ matrix.name }})
       shell: pwsh
       run: |
-        dotnet publish ${{ matrix.project }} ${{ matrix.publishArgs }}
+        dotnet publish ${{ matrix.project }} ${{ matrix.publishArgs }} -p:Version=${{ needs.build-and-test.outputs.version }}
     - name: Upload Publish Artifact (${{ matrix.name }})
       uses: actions/upload-artifact@v4
       with:
         name: ${{ matrix.artifact }}
         path: ${{ matrix.output }}
 
-  release-nightly:
+  release:
     permissions: write-all
     runs-on: windows-latest
-    needs: publish
+    needs: [publish, build-and-test]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - channel: nightly
+            app_artifact: publish-normal
+            cli_artifact: publish-cli-normal
+            cli_asset: ModerBox.Cli.zip
+          - channel: nativeaot
+            app_artifact: publish-native-aot
+            cli_artifact: publish-cli-native-aot
+            cli_asset: ModerBox.Cli.NativeAot.zip
     steps:
     - name: Checkout Repository
       uses: actions/checkout@v4
       with:
         fetch-depth: 0
+    - name: Install Inno Setup
+      shell: pwsh
+      run: |
+        $innoDir = Join-Path $env:RUNNER_TEMP "InnoSetup6"
+        $iscc = Join-Path $innoDir "ISCC.exe"
+        if (-not (Test-Path $iscc)) {
+          Invoke-WebRequest -Uri "https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe" -OutFile "innosetup.exe"
+          Start-Process -FilePath ".\innosetup.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/SP-","/CURRENTUSER","/DIR=$innoDir" -Wait
+        }
+        if (-not (Test-Path $iscc)) { throw "Inno Setup compiler not found at $iscc" }
     - name: Download Build Meta Artifact
       uses: actions/download-artifact@v4
       with:
         name: build-meta
         path: build-meta
-    - name: Download Normal Artifact
+    - name: Download App Artifact
       uses: actions/download-artifact@v4
       with:
-        name: publish-normal
-        path: publish-normal
+        name: ${{ matrix.app_artifact }}
+        path: publish-app
     - name: Download MCP Artifact
       uses: actions/download-artifact@v4
       with:
         name: publish-mcp
         path: publish-mcp
-    - name: Download CLI Normal Artifact
+    - name: Download CLI Artifact
       uses: actions/download-artifact@v4
       with:
-        name: publish-cli-normal
-        path: publish-cli-normal
-    - name: Install vpk
-      run: dotnet tool install -g vpk
+        name: ${{ matrix.cli_artifact }}
+        path: publish-cli
+    - name: Build Installer and Manifest
       shell: pwsh
-    - name: Clean Old Releases from R2 (nightly)
+      env:
+        VERSION: ${{ needs.build-and-test.outputs.version }}
+        CHANNEL: ${{ matrix.channel }}
+      run: |
+        $ErrorActionPreference = "Stop"
+        $version = $env:VERSION
+        $channel = $env:CHANNEL
+        $publishDir = Join-Path $PWD "publish-app"
+        $distDir = Join-Path $PWD "dist"
+        New-Item -ItemType Directory -Force -Path $distDir | Out-Null
+        $innoDir = Join-Path $env:RUNNER_TEMP "InnoSetup6"
+        $iscc = Join-Path $innoDir "ISCC.exe"
+        & $iscc "installer\ModerBox.iss" "/DMyAppVersion=$version" "/DMyChannel=$channel" "/DMyPublishDir=$publishDir" "/DMyOutputDir=$distDir"
+        if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed with exit code $LASTEXITCODE" }
+        $setupName = "ModerBox-$channel-win-x64-Setup.exe"
+        $setupPath = Join-Path $distDir $setupName
+        if (-not (Test-Path $setupPath)) { throw "Installer not found: $setupPath" }
+        $portableName = "ModerBox-$channel-win-x64-Portable.zip"
+        $portablePath = Join-Path $distDir $portableName
+        Compress-Archive -Path (Join-Path $publishDir "*") -DestinationPath $portablePath -Force
+        $hash = (Get-FileHash -Algorithm SHA256 -Path $setupPath).Hash
+        $manifest = [ordered]@{
+          Version = $version
+          FileName = $setupName
+          Sha256 = $hash
+          Size = (Get-Item $setupPath).Length
+        } | ConvertTo-Json
+        $manifestName = "releases.$channel-win-x64.json"
+        $manifestPath = Join-Path $distDir $manifestName
+        [System.IO.File]::WriteAllText($manifestPath, $manifest, [System.Text.UTF8Encoding]::new($false))
+    - name: Upload Release Assets to R2
+      shell: pwsh
       env:
         R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
         R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         R2_BUCKET: ${{ secrets.R2_BUCKET }}
         S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
-      shell: pwsh
+        CHANNEL: ${{ matrix.channel }}
       run: |
-        # 安装AWS CLI工具（用于访问R2）
+        $ErrorActionPreference = "Stop"
         if (-not (Get-Command aws -ErrorAction SilentlyContinue)) {
-          Write-Host "Installing AWS CLI..."
           Invoke-WebRequest -Uri "https://awscli.amazonaws.com/AWSCLIV2.msi" -OutFile "AWSCLIV2.msi"
-          Start-Process msiexec.exe -Wait -ArgumentList '/i AWSCLIV2.msi /quiet'
+          Start-Process -FilePath "msiexec.exe" -Wait -ArgumentList "/i AWSCLIV2.msi /quiet"
           $env:PATH = "$env:PATH;C:\Program Files\Amazon\AWSCLIV2"
         }
-
-        # 配置AWS CLI访问R2
         aws configure set aws_access_key_id $env:R2_ACCESS_KEY_ID --profile r2
         aws configure set aws_secret_access_key $env:R2_SECRET_ACCESS_KEY --profile r2
         aws configure set region auto --profile r2
-
-        Write-Host "开始清理R2存储桶中 nightly-win-x64 频道的旧文件..."
-
-        # 获取所有文件列表
-        $allFiles = aws s3api list-objects-v2 --bucket $env:R2_BUCKET --endpoint-url $env:S3_ENDPOINT --profile r2 --query 'Contents[].{Key:Key,LastModified:LastModified}' --output json | ConvertFrom-Json
-
-        if (-not $allFiles) {
-          Write-Host "未找到任何文件，跳过清理步骤"
-          return
-        }
-
-        # 分类文件
-        $fullPackages = @()
-        $deltaPackages = @()
-        $otherFiles = @()
-
-        foreach ($file in $allFiles) {
-          $fileName = $file.Key
-          $lastModified = [DateTime]::Parse($file.LastModified)
-          
-          if ($fileName -match "ModerBox-[\d\.]+-nightly-win-x64-full\.nupkg$") {
-            $fullPackages += @{
-              Key = $fileName
-              LastModified = $lastModified
-            }
-          }
-          elseif ($fileName -match "ModerBox-[\d\.]+-nightly-win-x64-delta\.nupkg$") {
-            $deltaPackages += @{
-              Key = $fileName
-              LastModified = $lastModified
-            }
-          }
-          else {
-            $otherFiles += @{
-              Key = $fileName
-              LastModified = $lastModified
-            }
-          }
-        }
-
-        Write-Host "找到 $($fullPackages.Count) 个完整包文件"
-        Write-Host "找到 $($deltaPackages.Count) 个增量包文件"
-        Write-Host "找到 $($otherFiles.Count) 个其他文件"
-
-        # 删除文件的函数
-        function Remove-S3File {
-          param($key)
-          try {
-            aws s3api delete-object --bucket $env:R2_BUCKET --key $key --endpoint-url $env:S3_ENDPOINT --profile r2
-            Write-Host "已删除: $key"
-            return $true
-          }
-          catch {
-            Write-Warning "删除文件失败: $key - $($_.Exception.Message)"
-            return $false
-          }
-        }
-
-        # 记录被删除的文件名
-        $deletedFiles = @()
-
-        # 清理完整包：只保留最新的1个
-        if ($fullPackages.Count -gt 1) {
-          $sortedFullPackages = $fullPackages | Sort-Object LastModified -Descending
-          $packagesToDelete = $sortedFullPackages | Select-Object -Skip 1
-          
-          Write-Host "需要删除 $($packagesToDelete.Count) 个旧的完整包"
-          foreach ($package in $packagesToDelete) {
-            if (Remove-S3File $package.Key) {
-              $deletedFiles += $package.Key
-            }
-          }
-        }
-
-        # 清理增量包：保留最近一年的
-        if ($deltaPackages.Count -gt 0) {
-          $oneYearAgo = (Get-Date).AddDays(-365)
-          $recentDeltas = $deltaPackages | Where-Object { $_.LastModified -gt $oneYearAgo }
-          $oldDeltas = $deltaPackages | Where-Object { $_.LastModified -le $oneYearAgo }
-          
-          Write-Host "最近一年内的增量包: $($recentDeltas.Count) 个"
-          Write-Host "超过一年的增量包: $($oldDeltas.Count) 个"
-          
-          # 如果清理后会导致没有增量包剩下，至少保留最新的30个
-          if ($recentDeltas.Count -eq 0 -and $deltaPackages.Count -gt 30) {
-            $sortedDeltas = $deltaPackages | Sort-Object LastModified -Descending
-            $deltasToDelete = $sortedDeltas | Select-Object -Skip 30
-            
-            Write-Host "保留最新的30个增量包，删除 $($deltasToDelete.Count) 个旧的增量包"
-            foreach ($delta in $deltasToDelete) {
-              if (Remove-S3File $delta.Key) {
-                $deletedFiles += $delta.Key
-              }
-            }
-          }
-          elseif ($oldDeltas.Count -gt 0) {
-            # 正常情况：删除超过一年的增量包
-            Write-Host "删除 $($oldDeltas.Count) 个超过一年的增量包"
-            foreach ($delta in $oldDeltas) {
-              if (Remove-S3File $delta.Key) {
-                $deletedFiles += $delta.Key
-              }
-            }
-          }
-        }
-
-        # 更新releases.nightly-win-x64.json文件
-        if ($deletedFiles.Count -gt 0) {
-          Write-Host "正在更新 releases.nightly-win-x64.json 文件..."
-          
-          try {
-            # 下载现有的releases文件
-            $releasesFile = "releases.nightly-win-x64.json"
-            $tempReleasesFile = "temp-releases.json"
-            aws s3api get-object --bucket $env:R2_BUCKET --key $releasesFile --endpoint-url $env:S3_ENDPOINT --profile r2 $tempReleasesFile
-            
-            if (Test-Path $tempReleasesFile) {
-              # 解析JSON
-              $releasesData = Get-Content $tempReleasesFile -Raw | ConvertFrom-Json
-              
-              # 移除已删除文件对应的资产
-              $originalCount = $releasesData.Assets.Count
-              $releasesData.Assets = $releasesData.Assets | Where-Object { 
-                -not ($deletedFiles -contains $_.FileName) 
-              }
-              $newCount = $releasesData.Assets.Count
-              
-              Write-Host "从releases文件中移除了 $($originalCount - $newCount) 个资产条目"
-              
-              # 重新上传更新后的文件
-              $releasesData | ConvertTo-Json -Compress | Out-File -FilePath $tempReleasesFile -Encoding UTF8
-              aws s3api put-object --bucket $env:R2_BUCKET --key $releasesFile --body $tempReleasesFile --endpoint-url $env:S3_ENDPOINT --profile r2
-              
-              Write-Host "已更新 releases.nightly-win-x64.json 文件"
-            }
-            else {
-              Write-Warning "未找到 releases.nightly-win-x64.json 文件"
-            }
-          }
-          catch {
-            Write-Warning "更新releases文件时出错: $($_.Exception.Message)"
-          }
-          finally {
-            Remove-Item $tempReleasesFile -ErrorAction SilentlyContinue
-          }
-        }
-        Write-Host "清理完成"
-    - name: Create and Upload Velopack Release (nightly)
-      env:
-        BUILD_NUMBER: ${{github.run_number}}
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-        R2_BUCKET: ${{ secrets.R2_BUCKET }}
-        S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
+        $channel = $env:CHANNEL
+        $distDir = Join-Path $PWD "dist"
+        $setupName = "ModerBox-$channel-win-x64-Setup.exe"
+        $portableName = "ModerBox-$channel-win-x64-Portable.zip"
+        $manifestName = "releases.$channel-win-x64.json"
+        aws s3 cp (Join-Path $distDir $setupName) "s3://$env:R2_BUCKET/$setupName" --endpoint-url $env:S3_ENDPOINT --profile r2
+        if ($LASTEXITCODE -ne 0) { throw "Failed to upload $setupName to R2" }
+        aws s3 cp (Join-Path $distDir $portableName) "s3://$env:R2_BUCKET/$portableName" --endpoint-url $env:S3_ENDPOINT --profile r2
+        if ($LASTEXITCODE -ne 0) { throw "Failed to upload $portableName to R2" }
+        aws s3 cp (Join-Path $distDir $manifestName) "s3://$env:R2_BUCKET/$manifestName" --endpoint-url $env:S3_ENDPOINT --profile r2
+        if ($LASTEXITCODE -ne 0) { throw "Failed to upload $manifestName to R2" }
+        Write-Host "Uploaded release assets for $channel to R2"
+    - name: Create Release and Upload Assets
       shell: pwsh
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        VERSION: ${{ needs.build-and-test.outputs.version }}
+        CHANNEL: ${{ matrix.channel }}
+        CLI_ASSET: ${{ matrix.cli_asset }}
       run: |
-        $BuildSha = (Get-Content build-meta/build-sha.txt -Raw).Trim()
-        $Version = Get-Date -Format "yyyy.M.$env:BUILD_NUMBER"
-        $Tag = "v$Version-nightly"
-
-        # 生成 release notes：从上一次 nightly release tag 到本次构建 commit 的所有提交
-        $PrevTag = (git tag --list 'v*-nightly' --sort=-creatordate | Select-Object -First 1)
-        if ([string]::IsNullOrWhiteSpace($PrevTag)) {
-          $BaseCommit = (git rev-list --max-parents=0 $BuildSha | Select-Object -First 1)
-          $Range = "$BaseCommit..$BuildSha"
-          $Header = '提交列表：'
-          $CompareLine = $null
+        $ErrorActionPreference = "Stop"
+        $headers = @{
+          Authorization = "Bearer $env:GITHUB_TOKEN"
+          Accept = "application/vnd.github+json"
+          "X-GitHub-Api-Version" = "2022-11-28"
+          "User-Agent" = "ModerBox-CI"
         }
-        else {
-          $BaseCommit = (git merge-base $PrevTag $BuildSha)
-          $Range = "$BaseCommit..$BuildSha"
-          $Header = '自上次发布 `' + $PrevTag + '` 以来的提交：'
-          $CompareLine = "对比: https://github.com/ModerRAS/ModerBox/compare/$PrevTag...$BuildSha"
+        $repoApi = "https://api.github.com/repos/ModerRAS/ModerBox"
+        $buildSha = (Get-Content build-meta/build-sha.txt -Raw).Trim()
+        $version = $env:VERSION
+        $channel = $env:CHANNEL
+        $tag = "v$version-$channel"
+        $prevTag = (git tag --list "v*-$channel" --sort=-creatordate | Where-Object { $_ -ne $tag } | Select-Object -First 1)
+        if ([string]::IsNullOrWhiteSpace($prevTag)) {
+          $baseCommit = (git rev-list --max-parents=0 $buildSha | Select-Object -First 1)
+          $range = "$baseCommit..$buildSha"
+          $notesHeader = "提交列表："
+          $compareLine = $null
+        } else {
+          $baseCommit = (git merge-base $prevTag $buildSha)
+          $range = "$baseCommit..$buildSha"
+          $notesHeader = '自上次发布 `' + $prevTag + '` 以来的提交：'
+          $compareLine = "对比: https://github.com/ModerRAS/ModerBox/compare/$prevTag...$buildSha"
         }
-
-        $LogRows = git log $Range --date=short --pretty=format:"%ad|%H|%h|%an|%s"
-        $CommitLines = @()
-        foreach ($row in @($LogRows)) {
+        $logRows = git log $range --date=short --pretty=format:"%ad|%H|%h|%an|%s"
+        $commitLines = @()
+        foreach ($row in @($logRows)) {
           if ([string]::IsNullOrWhiteSpace($row)) { continue }
           $parts = $row -split '\|', 5
           if ($parts.Count -lt 5) { continue }
@@ -331,423 +256,62 @@ jobs:
           $short = $parts[2]
           $author = $parts[3]
           $subject = $parts[4]
-
           $commitUrl = "https://github.com/ModerRAS/ModerBox/commit/$full"
-          $prLink = $null
+          $prLink = ""
           if ($subject -match '\(#(\d+)\)') {
             $prNum = $Matches[1]
-            $prLink = "[#${prNum}](https://github.com/ModerRAS/ModerBox/pull/$prNum) "
+            $prLink = "[#$prNum](https://github.com/ModerRAS/ModerBox/pull/$prNum) "
             $subject = ($subject -replace '\s*\(#\d+\)\s*$', '')
           }
-
-          $CommitLines += "- $date $prLink$subject ([${short}]($commitUrl)) @$author"
+          $commitLines += "- $date $prLink$subject ([$short]($commitUrl)) @$author"
         }
-        if ($CommitLines.Count -eq 0) { $CommitLines = @('- (无新增提交)') }
-
-        $Notes = @(
-          ('构建提交：`' + $BuildSha + '`'),
-          '',
-          $Header,
-          ''
-        )
-        $Notes += $CommitLines
-        if ($CompareLine) {
-          $Notes += @('', $CompareLine)
-        }
-        $NotesPath = "release-notes.md"
-        $Notes | Set-Content -Path $NotesPath -Encoding UTF8
-
-        # 先创建/更新 GitHub Release 的 body（vpk 不支持直接传 release notes）
-        $headers = @{
-          Authorization = "Bearer $env:GITHUB_TOKEN"
-          Accept = 'application/vnd.github+json'
-          'X-GitHub-Api-Version' = '2022-11-28'
-          'User-Agent' = 'ModerBox-CI'
-        }
-        $repoApi = 'https://api.github.com/repos/ModerRAS/ModerBox'
+        if ($commitLines.Count -eq 0) { $commitLines = @("- (无新增提交)") }
+        $notes = @(('构建提交：`' + $buildSha + '`'), '', $notesHeader, '') + $commitLines
+        if ($compareLine) { $notes += @('', $compareLine) }
+        $notesBody = ($notes -join "`n")
+        $releaseName = "ModerBox $version ($channel)"
         $payload = @{
-          tag_name = $Tag
-          target_commitish = $BuildSha
-          name = "ModerBox $Version (nightly)"
-          body = (Get-Content $NotesPath -Raw)
+          tag_name = $tag
+          target_commitish = $buildSha
+          name = $releaseName
+          body = $notesBody
           draft = $true
           prerelease = $false
         } | ConvertTo-Json -Depth 10
-
+        $release = $null
         try {
-          Invoke-RestMethod -Method Post -Uri "$repoApi/releases" -Headers $headers -ContentType 'application/json' -Body $payload | Out-Null
-          Write-Host "Created draft release $Tag"
+          $release = Invoke-RestMethod -Method Post -Uri "$repoApi/releases" -Headers $headers -ContentType "application/json" -Body $payload
+          Write-Host "Created draft release $tag"
+        } catch {
+          $existing = Invoke-RestMethod -Method Get -Uri "$repoApi/releases/tags/$tag" -Headers $headers
+          $updatePayload = @{ name = $releaseName; body = $notesBody; draft = $true } | ConvertTo-Json
+          $release = Invoke-RestMethod -Method Patch -Uri "$repoApi/releases/$($existing.id)" -Headers $headers -ContentType "application/json" -Body $updatePayload
+          Write-Host "Updated draft release $tag"
         }
-        catch {
-          # 已存在则更新
-          $existing = Invoke-RestMethod -Method Get -Uri "$repoApi/releases/tags/$Tag" -Headers $headers
-          $releaseId = $existing.id
-          Invoke-RestMethod -Method Patch -Uri "$repoApi/releases/$releaseId" -Headers $headers -ContentType 'application/json' -Body (@{ body = (Get-Content $NotesPath -Raw); draft = $true } | ConvertTo-Json) | Out-Null
-          Write-Host "Updated draft release $Tag"
-        }
-
-        vpk download github --repoUrl https://github.com/ModerRAS/ModerBox --channel nightly-win-x64
-        vpk pack -u ModerBox --channel nightly-win-x64 -v $Version -p publish-normal
-        vpk upload github --repoUrl https://github.com/ModerRAS/ModerBox --merge --publish --channel nightly-win-x64 --releaseName "ModerBox $Version (nightly)" --tag $Tag --targetCommitish $BuildSha --token ${{ secrets.GITHUB_TOKEN }}
-        vpk upload s3 --channel nightly-win-x64 --bucket $env:R2_BUCKET --endpoint $env:S3_ENDPOINT --keyId $env:R2_ACCESS_KEY_ID --secret $env:R2_SECRET_ACCESS_KEY
-
-        $release = Invoke-RestMethod -Method Get -Uri "$repoApi/releases/tags/$Tag" -Headers $headers
-        $uploadUrl = ($release.upload_url -replace '\{.*$', '')
         function Upload-ReleaseAsset {
-          param(
-            [object]$Release,
-            [string]$AssetName,
-            [string]$FilePath,
-            [string]$ContentType
-          )
-
-          $existingAssets = @($Release.assets | Where-Object { $_.name -eq $AssetName })
-          foreach ($asset in $existingAssets) {
+          param([string]$AssetName, [string]$FilePath, [string]$ContentType)
+          $fresh = Invoke-RestMethod -Method Get -Uri "$repoApi/releases/tags/$tag" -Headers $headers
+          foreach ($asset in @($fresh.assets | Where-Object { $_.name -eq $AssetName })) {
             Invoke-RestMethod -Method Delete -Uri "$repoApi/releases/assets/$($asset.id)" -Headers $headers | Out-Null
           }
-
+          $uploadUrl = ($fresh.upload_url -replace '\{.*$', '')
           $assetUploadUri = $uploadUrl + "?name=" + [uri]::EscapeDataString($AssetName)
           Invoke-RestMethod -Method Post -Uri $assetUploadUri -Headers $headers -ContentType $ContentType -InFile $FilePath | Out-Null
+          Write-Host "Uploaded $AssetName"
         }
-
-        # Upload MCP server as separate release asset
-        $McpZipPath = "publish-mcp.zip"
-        Compress-Archive -Path "publish-mcp/*" -DestinationPath $McpZipPath -Force
-        Upload-ReleaseAsset -Release $release -AssetName "ModerBox.MCP.zip" -FilePath $McpZipPath -ContentType "application/zip"
-        Remove-Item $McpZipPath -Force
-
-        # Upload CLI as separate release asset (nightly)
-        $CliZipPath = "publish-cli-normal.zip"
-        Compress-Archive -Path "publish-cli-normal/*" -DestinationPath $CliZipPath -Force
-        Upload-ReleaseAsset -Release $release -AssetName "ModerBox.Cli.zip" -FilePath $CliZipPath -ContentType "application/zip"
-        Remove-Item $CliZipPath -Force
-
-  release-nativeaot:
-    permissions: write-all
-    runs-on: windows-latest
-    needs: publish
-    steps:
-    - name: Checkout Repository
-      uses: actions/checkout@v4
-      with:
-        fetch-depth: 0
-    - name: Download Build Meta Artifact
-      uses: actions/download-artifact@v4
-      with:
-        name: build-meta
-        path: build-meta
-    - name: Download Native AOT Artifact
-      uses: actions/download-artifact@v4
-      with:
-        name: publish-native-aot
-        path: publish-native-aot
-    - name: Download MCP Artifact
-      uses: actions/download-artifact@v4
-      with:
-        name: publish-mcp
-        path: publish-mcp
-    - name: Download CLI Native AOT Artifact
-      uses: actions/download-artifact@v4
-      with:
-        name: publish-cli-native-aot
-        path: publish-cli-native-aot
-    - name: Install vpk
-      run: dotnet tool install -g vpk
-      shell: pwsh
-    - name: Clean Old Releases from R2 (nativeaot)
-      env:
-        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-        R2_BUCKET: ${{ secrets.R2_BUCKET }}
-        S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
-      shell: pwsh
-      run: |
-        # 安装AWS CLI工具（用于访问R2）
-        if (-not (Get-Command aws -ErrorAction SilentlyContinue)) {
-          Write-Host "Installing AWS CLI..."
-          Invoke-WebRequest -Uri "https://awscli.amazonaws.com/AWSCLIV2.msi" -OutFile "AWSCLIV2.msi"
-          Start-Process msiexec.exe -Wait -ArgumentList '/i AWSCLIV2.msi /quiet'
-          $env:PATH = "$env:PATH;C:\Program Files\Amazon\AWSCLIV2"
-        }
-
-        # 配置AWS CLI访问R2
-        aws configure set aws_access_key_id $env:R2_ACCESS_KEY_ID --profile r2
-        aws configure set aws_secret_access_key $env:R2_SECRET_ACCESS_KEY --profile r2
-        aws configure set region auto --profile r2
-
-        Write-Host "开始清理R2存储桶中 nativeaot-win-x64 频道的旧文件..."
-
-        # 获取所有文件列表
-        $allFiles = aws s3api list-objects-v2 --bucket $env:R2_BUCKET --endpoint-url $env:S3_ENDPOINT --profile r2 --query 'Contents[].{Key:Key,LastModified:LastModified}' --output json | ConvertFrom-Json
-
-        if (-not $allFiles) {
-          Write-Host "未找到任何文件，跳过清理步骤"
-          return
-        }
-
-        # 分类文件
-        $fullPackages = @()
-        $deltaPackages = @()
-        $otherFiles = @()
-
-        foreach ($file in $allFiles) {
-          $fileName = $file.Key
-          $lastModified = [DateTime]::Parse($file.LastModified)
-          
-          if ($fileName -match "ModerBox-[\d\.]+-nativeaot-win-x64-full\.nupkg$") {
-            $fullPackages += @{
-              Key = $fileName
-              LastModified = $lastModified
-            }
-          }
-          elseif ($fileName -match "ModerBox-[\d\.]+-nativeaot-win-x64-delta\.nupkg$") {
-            $deltaPackages += @{
-              Key = $fileName
-              LastModified = $lastModified
-            }
-          }
-          else {
-            $otherFiles += @{
-              Key = $fileName
-              LastModified = $lastModified
-            }
-          }
-        }
-
-        Write-Host "找到 $($fullPackages.Count) 个完整包文件"
-        Write-Host "找到 $($deltaPackages.Count) 个增量包文件"
-        Write-Host "找到 $($otherFiles.Count) 个其他文件"
-
-        # 删除文件的函数
-        function Remove-S3File {
-          param($key)
-          try {
-            aws s3api delete-object --bucket $env:R2_BUCKET --key $key --endpoint-url $env:S3_ENDPOINT --profile r2
-            Write-Host "已删除: $key"
-            return $true
-          }
-          catch {
-            Write-Warning "删除文件失败: $key - $($_.Exception.Message)"
-            return $false
-          }
-        }
-
-        # 记录被删除的文件名
-        $deletedFiles = @()
-
-        # 清理完整包：只保留最新的1个
-        if ($fullPackages.Count -gt 1) {
-          $sortedFullPackages = $fullPackages | Sort-Object LastModified -Descending
-          $packagesToDelete = $sortedFullPackages | Select-Object -Skip 1
-          
-          Write-Host "需要删除 $($packagesToDelete.Count) 个旧的完整包"
-          foreach ($package in $packagesToDelete) {
-            if (Remove-S3File $package.Key) {
-              $deletedFiles += $package.Key
-            }
-          }
-        }
-
-        # 清理增量包：保留最近一年的
-        if ($deltaPackages.Count -gt 0) {
-          $oneYearAgo = (Get-Date).AddDays(-365)
-          $recentDeltas = $deltaPackages | Where-Object { $_.LastModified -gt $oneYearAgo }
-          $oldDeltas = $deltaPackages | Where-Object { $_.LastModified -le $oneYearAgo }
-          
-          Write-Host "最近一年内的增量包: $($recentDeltas.Count) 个"
-          Write-Host "超过一年的增量包: $($oldDeltas.Count) 个"
-          
-          # 如果清理后会导致没有增量包剩下，至少保留最新的30个
-          if ($recentDeltas.Count -eq 0 -and $deltaPackages.Count -gt 30) {
-            $sortedDeltas = $deltaPackages | Sort-Object LastModified -Descending
-            $deltasToDelete = $sortedDeltas | Select-Object -Skip 30
-            
-            Write-Host "保留最新的30个增量包，删除 $($deltasToDelete.Count) 个旧的增量包"
-            foreach ($delta in $deltasToDelete) {
-              if (Remove-S3File $delta.Key) {
-                $deletedFiles += $delta.Key
-              }
-            }
-          }
-          elseif ($oldDeltas.Count -gt 0) {
-            # 正常情况：删除超过一年的增量包
-            Write-Host "删除 $($oldDeltas.Count) 个超过一年的增量包"
-            foreach ($delta in $oldDeltas) {
-              if (Remove-S3File $delta.Key) {
-                $deletedFiles += $delta.Key
-              }
-            }
-          }
-        }
-
-        # 更新releases.nativeaot-win-x64.json文件
-        if ($deletedFiles.Count -gt 0) {
-          Write-Host "正在更新 releases.nativeaot-win-x64.json 文件..."
-          
-          try {
-            # 下载现有的releases文件
-            $releasesFile = "releases.nativeaot-win-x64.json"
-            $tempReleasesFile = "temp-releases.json"
-            aws s3api get-object --bucket $env:R2_BUCKET --key $releasesFile --endpoint-url $env:S3_ENDPOINT --profile r2 $tempReleasesFile
-            
-            if (Test-Path $tempReleasesFile) {
-              # 解析JSON
-              $releasesData = Get-Content $tempReleasesFile -Raw | ConvertFrom-Json
-              
-              # 移除已删除文件对应的资产
-              $originalCount = $releasesData.Assets.Count
-              $releasesData.Assets = $releasesData.Assets | Where-Object { 
-                -not ($deletedFiles -contains $_.FileName) 
-              }
-              $newCount = $releasesData.Assets.Count
-              
-              Write-Host "从releases文件中移除了 $($originalCount - $newCount) 个资产条目"
-              
-              # 重新上传更新后的文件
-              $releasesData | ConvertTo-Json -Compress | Out-File -FilePath $tempReleasesFile -Encoding UTF8
-              aws s3api put-object --bucket $env:R2_BUCKET --key $releasesFile --body $tempReleasesFile --endpoint-url $env:S3_ENDPOINT --profile r2
-              
-              Write-Host "已更新 releases.nativeaot-win-x64.json 文件"
-            }
-            else {
-              Write-Warning "未找到 releases.nativeaot-win-x64.json 文件"
-            }
-          }
-          catch {
-            Write-Warning "更新releases文件时出错: $($_.Exception.Message)"
-          }
-          finally {
-            Remove-Item $tempReleasesFile -ErrorAction SilentlyContinue
-          }
-        }
-        Write-Host "清理完成"
-    - name: Create and Upload Velopack Release (nativeaot)
-      env:
-        BUILD_NUMBER: ${{github.run_number}}
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-        R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-        R2_BUCKET: ${{ secrets.R2_BUCKET }}
-        S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
-      shell: pwsh
-      run: |
-        $BuildSha = (Get-Content build-meta/build-sha.txt -Raw).Trim()
-        $Version = Get-Date -Format "yyyy.M.$env:BUILD_NUMBER"
-        $Tag = "v$Version-nativeaot"
-
-        # 生成 release notes：从上一次 nativeaot release tag 到本次构建 commit 的所有提交
-        $PrevTag = (git tag --list 'v*-nativeaot' --sort=-creatordate | Select-Object -First 1)
-        if ([string]::IsNullOrWhiteSpace($PrevTag)) {
-          $BaseCommit = (git rev-list --max-parents=0 $BuildSha | Select-Object -First 1)
-          $Range = "$BaseCommit..$BuildSha"
-          $Header = '提交列表：'
-          $CompareLine = $null
-        }
-        else {
-          $BaseCommit = (git merge-base $PrevTag $BuildSha)
-          $Range = "$BaseCommit..$BuildSha"
-          $Header = '自上次发布 `' + $PrevTag + '` 以来的提交：'
-          $CompareLine = "对比: https://github.com/ModerRAS/ModerBox/compare/$PrevTag...$BuildSha"
-        }
-
-        $LogRows = git log $Range --date=short --pretty=format:"%ad|%H|%h|%an|%s"
-        $CommitLines = @()
-        foreach ($row in @($LogRows)) {
-          if ([string]::IsNullOrWhiteSpace($row)) { continue }
-          $parts = $row -split '\|', 5
-          if ($parts.Count -lt 5) { continue }
-          $date = $parts[0]
-          $full = $parts[1]
-          $short = $parts[2]
-          $author = $parts[3]
-          $subject = $parts[4]
-
-          $commitUrl = "https://github.com/ModerRAS/ModerBox/commit/$full"
-          $prLink = $null
-          if ($subject -match '\(#(\d+)\)') {
-            $prNum = $Matches[1]
-            $prLink = "[#${prNum}](https://github.com/ModerRAS/ModerBox/pull/$prNum) "
-            $subject = ($subject -replace '\s*\(#\d+\)\s*$', '')
-          }
-
-          $CommitLines += "- $date $prLink$subject ([${short}]($commitUrl)) @$author"
-        }
-        if ($CommitLines.Count -eq 0) { $CommitLines = @('- (无新增提交)') }
-
-        $Notes = @(
-          ('构建提交：`' + $BuildSha + '`'),
-          '',
-          $Header,
-          ''
-        )
-        $Notes += $CommitLines
-        if ($CompareLine) {
-          $Notes += @('', $CompareLine)
-        }
-        $NotesPath = "release-notes.md"
-        $Notes | Set-Content -Path $NotesPath -Encoding UTF8
-
-        # 先创建/更新 GitHub Release 的 body（vpk 不支持直接传 release notes）
-        $headers = @{
-          Authorization = "Bearer $env:GITHUB_TOKEN"
-          Accept = 'application/vnd.github+json'
-          'X-GitHub-Api-Version' = '2022-11-28'
-          'User-Agent' = 'ModerBox-CI'
-        }
-        $repoApi = 'https://api.github.com/repos/ModerRAS/ModerBox'
-        $payload = @{
-          tag_name = $Tag
-          target_commitish = $BuildSha
-          name = "ModerBox $Version (nativeaot)"
-          body = (Get-Content $NotesPath -Raw)
-          draft = $true
-          prerelease = $false
-        } | ConvertTo-Json -Depth 10
-
-        try {
-          Invoke-RestMethod -Method Post -Uri "$repoApi/releases" -Headers $headers -ContentType 'application/json' -Body $payload | Out-Null
-          Write-Host "Created draft release $Tag"
-        }
-        catch {
-          # 已存在则更新
-          $existing = Invoke-RestMethod -Method Get -Uri "$repoApi/releases/tags/$Tag" -Headers $headers
-          $releaseId = $existing.id
-          Invoke-RestMethod -Method Patch -Uri "$repoApi/releases/$releaseId" -Headers $headers -ContentType 'application/json' -Body (@{ body = (Get-Content $NotesPath -Raw); draft = $true } | ConvertTo-Json) | Out-Null
-          Write-Host "Updated draft release $Tag"
-        }
-
-        vpk download github --repoUrl https://github.com/ModerRAS/ModerBox --channel nativeaot-win-x64
-        vpk pack -u ModerBox --channel nativeaot-win-x64 -v $Version -p publish-native-aot
-        vpk upload github --repoUrl https://github.com/ModerRAS/ModerBox --merge --publish --channel nativeaot-win-x64 --releaseName "ModerBox $Version (nativeaot)" --tag $Tag --targetCommitish $BuildSha --token ${{ secrets.GITHUB_TOKEN }}
-        vpk upload s3 --channel nativeaot-win-x64 --bucket $env:R2_BUCKET --endpoint $env:S3_ENDPOINT --keyId $env:R2_ACCESS_KEY_ID --secret $env:R2_SECRET_ACCESS_KEY
-
-        $release = Invoke-RestMethod -Method Get -Uri "$repoApi/releases/tags/$Tag" -Headers $headers
-        $uploadUrl = ($release.upload_url -replace '\{.*$', '')
-        function Upload-ReleaseAsset {
-          param(
-            [object]$Release,
-            [string]$AssetName,
-            [string]$FilePath,
-            [string]$ContentType
-          )
-
-          $existingAssets = @($Release.assets | Where-Object { $_.name -eq $AssetName })
-          foreach ($asset in $existingAssets) {
-            Invoke-RestMethod -Method Delete -Uri "$repoApi/releases/assets/$($asset.id)" -Headers $headers | Out-Null
-          }
-
-          $assetUploadUri = $uploadUrl + "?name=" + [uri]::EscapeDataString($AssetName)
-          Invoke-RestMethod -Method Post -Uri $assetUploadUri -Headers $headers -ContentType $ContentType -InFile $FilePath | Out-Null
-        }
-
-        # Upload MCP server as separate release asset
-        $McpZipPath = "publish-mcp.zip"
-        Compress-Archive -Path "publish-mcp/*" -DestinationPath $McpZipPath -Force
-        Upload-ReleaseAsset -Release $release -AssetName "ModerBox.MCP.zip" -FilePath $McpZipPath -ContentType "application/zip"
-        Remove-Item $McpZipPath -Force
-
-        # Upload CLI Native AOT as separate release asset
-        $CliZipPath = "publish-cli-native-aot.zip"
-        Compress-Archive -Path "publish-cli-native-aot/*" -DestinationPath $CliZipPath -Force
-        Upload-ReleaseAsset -Release $release -AssetName "ModerBox.Cli.NativeAot.zip" -FilePath $CliZipPath -ContentType "application/zip"
-        Remove-Item $CliZipPath -Force
+        $distDir = Join-Path $PWD "dist"
+        $setupName = "ModerBox-$channel-win-x64-Setup.exe"
+        $portableName = "ModerBox-$channel-win-x64-Portable.zip"
+        $manifestName = "releases.$channel-win-x64.json"
+        $cliZipPath = Join-Path $distDir "cli.zip"
+        Compress-Archive -Path (Join-Path $PWD "publish-cli\*") -DestinationPath $cliZipPath -Force
+        $mcpZipPath = Join-Path $distDir "mcp.zip"
+        Compress-Archive -Path (Join-Path $PWD "publish-mcp\*") -DestinationPath $mcpZipPath -Force
+        Upload-ReleaseAsset -AssetName $setupName -FilePath (Join-Path $distDir $setupName) -ContentType "application/octet-stream"
+        Upload-ReleaseAsset -AssetName $portableName -FilePath (Join-Path $distDir $portableName) -ContentType "application/zip"
+        Upload-ReleaseAsset -AssetName $manifestName -FilePath (Join-Path $distDir $manifestName) -ContentType "application/json"
+        Upload-ReleaseAsset -AssetName $env:CLI_ASSET -FilePath $cliZipPath -ContentType "application/zip"
+        Upload-ReleaseAsset -AssetName "ModerBox.MCP.zip" -FilePath $mcpZipPath -ContentType "application/zip"
+        $freshRelease = Invoke-RestMethod -Method Get -Uri "$repoApi/releases/tags/$tag" -Headers $headers
+        Invoke-RestMethod -Method Patch -Uri "$repoApi/releases/$($freshRelease.id)" -Headers $headers -ContentType "application/json" -Body (@{ draft = $false } | ConvertTo-Json) | Out-Null
+        Write-Host "Published release $tag"
