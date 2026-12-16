@@ -1,61 +1,19 @@
-﻿using DnsClient;
+using DnsClient;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using Velopack;
-using Velopack.Sources;
 
 namespace ModerBox.Common {
     public static class Util {
-        public static async Task UpdateMyApp(Action<string> Logging) {
-            Logging("检查中");
-            var mgr = new UpdateManager(new GithubSource("https://github.com/ModerRAS/ModerBox", null, false));
-
-            // check for new version
-            var newVersion = await mgr.CheckForUpdatesAsync();
-            if (newVersion == null) {
-                Logging("暂无更新");
-                return; // no update available
-            } else {
-                Logging("正在更新");
-            }
-
-            // download new version
-            await mgr.DownloadUpdatesAsync(newVersion);
-
-            // install new version and restart app
-            mgr.ApplyUpdatesAndRestart(newVersion);
+        public static Task UpdateMyApp(Action<string> Logging, string channel = UpdateService.DefaultChannel) {
+            return UpdateService.UpdateFromGitHubAsync(Logging, channel);
         }
 
-        public static async Task UpdateMyAppBackRoute(Action<string> Logging) {
-            Logging("检查中");
-            var records = DnsHelper.GetTxtRecords("moderbox.miaostay.com");
-            if (records.TryGetValue("mirror", out var ServerUrl)) {
-                var sourceUrl = NormalizeUpdateSourceBaseUrl(ServerUrl);
-                var mgr = new UpdateManager(new SimpleWebSource(sourceUrl));
-
-                // check for new version
-                var newVersion = await mgr.CheckForUpdatesAsync();
-                if (newVersion == null) {
-                    Logging("暂无更新");
-                    return; // no update available
-                } else {
-                    Logging("正在更新");
-                }
-
-                // download new version
-                await mgr.DownloadUpdatesAsync(newVersion);
-
-                // install new version and restart app
-                mgr.ApplyUpdatesAndRestart(newVersion);
-            }
-            else {
-                Logging("暂无更新");
-                return; // no update available
-            }
+        public static Task UpdateMyAppBackRoute(Action<string> Logging, string channel = UpdateService.DefaultChannel) {
+            return UpdateService.UpdateFromMirrorAsync(Logging, channel);
         }
         internal static string NormalizeUpdateSourceBaseUrl(string serverUrl) {
             ArgumentException.ThrowIfNullOrWhiteSpace(serverUrl);

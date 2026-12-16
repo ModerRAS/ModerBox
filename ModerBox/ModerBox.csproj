@@ -13,6 +13,9 @@
   <PropertyGroup Condition="'$(PublishProfile)' == 'native'">
     <PublishAot>true</PublishAot>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(PublishAot)' == 'true'">
+    <DefineConstants>$(DefineConstants);MODERBOX_NATIVE_AOT</DefineConstants>
+  </PropertyGroup>
 
   <ItemGroup>
     <RdXmlFile Include="rd.xml" />
@@ -35,7 +38,6 @@
     <PackageReference Include="Coravel" Version="6.0.2" />
   <PackageReference Include="FluentAvaloniaUI" Version="2.5.0" />
   <PackageReference Include="VC-LTL" Version="5.2.1" Condition="$([MSBuild]::IsOSPlatform('Windows'))" />
-  <PackageReference Include="Velopack" Version="0.0.1298" />
   <PackageReference Include="ClosedXML" Version="0.105.0" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.3" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.3" />
