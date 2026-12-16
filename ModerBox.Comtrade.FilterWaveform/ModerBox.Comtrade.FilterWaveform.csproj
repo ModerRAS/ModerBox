@@ -11,6 +11,8 @@
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <!-- ScottPlot 要兼容 Windows Server 2012 R2 所以要用老版 -->
     <PackageReference Include="ScottPlot" Version="5.0.55" />
+    <PackageReference Include="Serilog" Version="4.4.2" />
+    <PackageReference Include="Serilog.Sinks.File" Version="8.0.0" />
   </ItemGroup>
 
   <ItemGroup>
