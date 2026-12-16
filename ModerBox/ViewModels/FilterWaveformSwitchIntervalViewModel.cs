@@ -13,6 +13,7 @@ using System.Reactive;
 using System.Text;
 using System.Threading.Tasks;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using ModerBox.Comtrade.FilterWaveform;
 using ModerBox.Services.Scheduling;
 using ModerBox.Services.Watching;
@@ -446,7 +447,7 @@ namespace ModerBox.ViewModels {
             try {
                 if (File.Exists(_settingsPath)) {
                     var json = File.ReadAllText(_settingsPath);
-                    var saved = System.Text.Json.JsonSerializer.Deserialize<FilterWaveformSettings>(json);
+                    var saved = JsonSerializer.Deserialize(json, FilterWaveformSettingsJsonContext.Default.FilterWaveformSettings);
                     if (saved is not null) {
                         SourceFolder = saved.SourceFolder ?? SourceFolder;
                         TargetFile = saved.TargetFile ?? TargetFile;
@@ -502,7 +503,7 @@ namespace ModerBox.ViewModels {
                     RealtimeQuietMinutes = RealtimeQuietMinutes,
                     AutoStartRealtime = AutoStartRealtime
                 };
-                var json = System.Text.Json.JsonSerializer.Serialize(data);
+                var json = JsonSerializer.Serialize(data, FilterWaveformSettingsJsonContext.Default.FilterWaveformSettings);
                 File.WriteAllText(_settingsPath, json);
             } catch { }
         }
@@ -515,21 +516,6 @@ namespace ModerBox.ViewModels {
             return Math.Min(defaultMax, cpu);
         }
 
-        private class FilterWaveformSettings {
-            public string? SourceFolder { get; set; }
-            public string? TargetFile { get; set; }
-            public bool UseNewAlgorithm { get; set; } = true;
-            public int IoWorkerCount { get; set; }
-            public int ProcessWorkerCount { get; set; }
-
-            public ScheduleRecurrence? ScheduleMode { get; set; }
-            public DayOfWeek? ScheduleWeekDay { get; set; }
-            public int? ScheduleHour { get; set; }
-            public int? ScheduleMinute { get; set; }
-            public int? RealtimeQuietMinutes { get; set; }
-            public bool AutoStartRealtime { get; set; } = true;
-        }
-
         public readonly record struct ScheduleModeOption(string Display, ScheduleRecurrence Value) {
             public override string ToString() => Display;
         }
@@ -538,5 +524,25 @@ namespace ModerBox.ViewModels {
             public override string ToString() => Display;
         }
 
+    }
+
+    internal sealed class FilterWaveformSettings {
+        public string? SourceFolder { get; set; }
+        public string? TargetFile { get; set; }
+        public bool UseNewAlgorithm { get; set; } = true;
+        public int IoWorkerCount { get; set; }
+        public int ProcessWorkerCount { get; set; }
+
+        public ScheduleRecurrence? ScheduleMode { get; set; }
+        public DayOfWeek? ScheduleWeekDay { get; set; }
+        public int? ScheduleHour { get; set; }
+        public int? ScheduleMinute { get; set; }
+        public int? RealtimeQuietMinutes { get; set; }
+        public bool AutoStartRealtime { get; set; } = true;
+    }
+
+    [JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
+    [JsonSerializable(typeof(FilterWaveformSettings))]
+    internal partial class FilterWaveformSettingsJsonContext : JsonSerializerContext {
     }
 }

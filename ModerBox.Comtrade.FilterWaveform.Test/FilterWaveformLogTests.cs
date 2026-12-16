@@ -67,9 +67,9 @@ public class FilterWaveformLogTests
                 StringAssert.Contains(exception.Message, "数据已保存到 SQLite");
             }
 
-            using (var db = FilterWaveformResultDbContext.Create(sqlitePath))
+            using (var db = new FilterWaveformDatabase(sqlitePath))
             {
-                Assert.IsTrue(db.ProcessedFiles.Any(), "Excel 被占用时 SQLite 应已更新");
+                Assert.IsTrue(db.GetProcessedFiles().Any(), "Excel 被占用时 SQLite 应已更新");
             }
 
             FilterWaveformLog.CloseAll();
