@@ -6,13 +6,13 @@ namespace ModerBox.Common.Test {
     public class UpdateServiceTest {
         [TestMethod]
         public void ParseManifest_ShouldReadAllFields() {
-            var json = "{\"Version\":\"2026.12.197\",\"FileName\":\"ModerBox-nightly-win-x64-Setup.exe\",\"Sha256\":\"ABC123\",\"Size\":29205728}";
+            var json = "{\"Version\":\"2026.12.197\",\"FileName\":\"ModerBox-2026.12.197-nightly-win-x64-Setup.exe\",\"Sha256\":\"ABC123\",\"Size\":29205728}";
 
             var manifest = UpdateService.ParseManifest(json);
 
             Assert.IsNotNull(manifest);
             Assert.AreEqual("2026.12.197", manifest.Version);
-            Assert.AreEqual("ModerBox-nightly-win-x64-Setup.exe", manifest.FileName);
+            Assert.AreEqual("ModerBox-2026.12.197-nightly-win-x64-Setup.exe", manifest.FileName);
             Assert.AreEqual("ABC123", manifest.Sha256);
             Assert.AreEqual(29205728L, manifest.Size);
         }
@@ -45,7 +45,7 @@ namespace ModerBox.Common.Test {
 
         [TestMethod]
         public void IsSafeFileName_ShouldOnlyAllowPlainExeNames() {
-            Assert.IsTrue(UpdateService.IsSafeFileName("ModerBox-nightly-win-x64-Setup.exe"));
+            Assert.IsTrue(UpdateService.IsSafeFileName("ModerBox-2026.12.197-nightly-win-x64-Setup.exe"));
             Assert.IsFalse(UpdateService.IsSafeFileName(null));
             Assert.IsFalse(UpdateService.IsSafeFileName("..\\evil.exe"));
             Assert.IsFalse(UpdateService.IsSafeFileName("folder/setup.exe"));
@@ -56,17 +56,17 @@ namespace ModerBox.Common.Test {
         public void ReplaceFileNameInUrl_ShouldKeepDirectoryAndEscapeName() {
             var result = UpdateService.ReplaceFileNameInUrl(
                 "https://github.com/ModerRAS/ModerBox/releases/download/v2026.12.197-nightly/releases.nightly-win-x64.json",
-                "ModerBox-nightly-win-x64-Setup.exe");
+                "ModerBox-2026.12.197-nightly-win-x64-Setup.exe");
 
             Assert.AreEqual(
-                "https://github.com/ModerRAS/ModerBox/releases/download/v2026.12.197-nightly/ModerBox-nightly-win-x64-Setup.exe",
+                "https://github.com/ModerRAS/ModerBox/releases/download/v2026.12.197-nightly/ModerBox-2026.12.197-nightly-win-x64-Setup.exe",
                 result);
         }
 
         [TestMethod]
         public void BuildApplyUpdateScript_ShouldUseSilentInstallerAndRestartApp() {
             var script = UpdateService.BuildApplyUpdateScript(
-                @"C:\Temp\ModerBoxUpdate\2026.12.197.0\ModerBox-nightly-win-x64-Setup.exe",
+                @"C:\Temp\ModerBoxUpdate\2026.12.197.0\ModerBox-2026.12.197-nightly-win-x64-Setup.exe",
                 @"C:\Users\user\AppData\Local\Programs\ModerBox",
                 @"C:\Users\user\AppData\Local\Programs\ModerBox\ModerBox.exe");
 
