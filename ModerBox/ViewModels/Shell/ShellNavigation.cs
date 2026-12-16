@@ -6,6 +6,7 @@ namespace ModerBox.ViewModels {
     public class ShellNavigation {
         private readonly IReadOnlyList<FeatureEntry> _features;
         private readonly LauncherViewModel _launcher;
+        private readonly SettingsPageViewModel _settings;
         private ShellNavigationItem _selected;
         private object _current;
         private FeatureEntry? _active;
@@ -20,12 +21,21 @@ namespace ModerBox.ViewModels {
             Items = new[] {
                 new ShellNavigationItem(FeatureGroup.Home, "首页", "Home"),
                 new ShellNavigationItem(FeatureGroup.FilterSwitch, "滤波器分合闸波形分析", "Filter"),
-                new ShellNavigationItem(FeatureGroup.Scattered, "零散功能", "Library")
+                new ShellNavigationItem(FeatureGroup.Scattered, "零散功能", "Library"),
+                new ShellNavigationItem(FeatureGroup.Settings, "设置", "Setting")
             };
             _selected = Items[0];
             _launcher = new LauncherViewModel(home, RefreshHomeSearch);
+            _settings = new SettingsPageViewModel();
             _current = _launcher;
             ShowLauncher();
+
+            // 滤波器分合闸波形检测需要在启动时实例化，以便按设置自动启动实时监视。
+            foreach (var feature in features) {
+                if (feature.ViewModelType == typeof(FilterWaveformSwitchIntervalViewModel)) {
+                    feature.GetViewModel();
+                }
+            }
         }
 
         public event Action? Changed;
@@ -85,6 +95,19 @@ namespace ModerBox.ViewModels {
             var selectionChanged = !ReferenceEquals(_selected, item);
             if (selectionChanged) {
                 _selected = item;
+            }
+
+            if (item.Group == FeatureGroup.Settings) {
+                var settingsChanged = !ReferenceEquals(_current, _settings);
+                if (settingsChanged) {
+                    _current = _settings;
+                }
+
+                if (selectionChanged || settingsChanged) {
+                    Changed?.Invoke();
+                }
+
+                return;
             }
 
             ShowLauncher(selectionChanged);

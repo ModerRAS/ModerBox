@@ -125,6 +125,20 @@ namespace ModerBox.Test {
             Assert.AreEqual(1, calls);
         }
 
+        [TestMethod]
+        public void SelectSettings_ShowsSettingsPageAndCanReturnHome() {
+            var navigation = CreateNavigation();
+
+            navigation.Select(Item(navigation, FeatureGroup.Settings));
+
+            Assert.AreEqual(FeatureGroup.Settings, navigation.SelectedItem.Group);
+            Assert.IsTrue(navigation.CurrentContent is SettingsPageViewModel);
+
+            navigation.Select(Item(navigation, FeatureGroup.Home));
+
+            Assert.IsTrue(((LauncherViewModel)navigation.CurrentContent).IsHome);
+        }
+
         private static ShellNavigation CreateNavigation() {
             var features = new[] {
                 Entry("滤波器分合闸波形检测", "扫描滤波器录波", FeatureGroup.FilterSwitch),

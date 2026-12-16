@@ -16,4 +16,20 @@
         <fa:FluentAvaloniaTheme />
         <dialogHostAvalonia:DialogHostStyles />
     </Application.Styles>
+
+    <TrayIcon.Icons>
+        <TrayIcons>
+            <TrayIcon Icon="/Assets/avalonia-logo.ico"
+                      ToolTipText="ModerBox"
+                      Clicked="OnTrayIconClicked">
+                <TrayIcon.Menu>
+                    <NativeMenu>
+                        <NativeMenuItem Header="显示主窗口" Click="OnTrayShowMainWindowClick" />
+                        <NativeMenuItemSeparator />
+                        <NativeMenuItem Header="退出" Click="OnTrayExitClick" />
+                    </NativeMenu>
+                </TrayIcon.Menu>
+            </TrayIcon>
+        </TrayIcons>
+    </TrayIcon.Icons>
 </Application>
