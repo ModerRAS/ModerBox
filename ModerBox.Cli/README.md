@@ -18,6 +18,7 @@
 | `threephase-idee` | 三相 IDEE 分析 | 分析三相 IDEE 差值峰值，导出 Excel |
 | `comtrade-export` | COMTRADE 通道导出 | 列出或导出 COMTRADE 文件中的指定通道 |
 | `video` | 视频分析 | 单个视频或批量文件夹分析（需配置 API_KEY） |
+| `thermal` / `itmpc` | 红外测温台账 | 旧 ITMPC 功能：转换/重命名/合并/重建/修补/重算/比对/导入，FLIR 元数据测温（无 OCR） |
 
 ## 全局选项
 
@@ -257,6 +258,28 @@ COMTRADE 通道导出，支持两个子命令:
 
 需要设置环境变量 `VIDEO_ANALYSIS_API_KEY`
 
+### thermal / itmpc
+
+红外测温台账（旧项目 ITMPC 功能，FLIR 元数据测温，不使用 OCR）：
+
+```
+thermal convert    --excel <files...> --images <dir> --output <dir> [--by-device-name]
+thermal rename     --excel <files...> --source <dir> --output <dir>
+thermal merge      --source <files...> --target <files...> --output <xlsx>
+thermal rebuild    --source <files...> --rematch <files...> --output <xlsx>
+thermal repatch    --source <files...> --existing <files...> --output <dir>
+                   (--full <files...> --full-images <dir> | --from-store [--store <data.json>])
+thermal recompute  --excel <files...> --output <xlsx>
+thermal compare    --old <files...> --new <files...> --output <dir>
+thermal import     --excel <files...> --image-path <dir> [--store <data.json>]
+thermal probe      --image <jpg>
+```
+
+- 路径数组可空格分隔多个，也可在单个参数中用分号分隔；`--json` 输出机器可读结果。
+- 温度来源：独立库 `ModerBox.Flir` 读取 RawData 原始热图 + CameraInfo Planck 常量换算；优先 MeasurementInfo 的 Spot 像素，其次 Area 区域内最高温（对应屏显最高/Max，支持 T660 紧凑与多区域记录），无可用测量记录时整幅最高温兜底。`probe` 的 `source` 为 `Spot` / `AreaMaximum` / `ImageMaximum`。
+- 默认本地库：`%LOCALAPPDATA%\ModerBox\Thermal\data.json`（字段格式兼容旧项目 data.json）。
+- 详细说明见 `Docs/红外测温台账.md`。
+
 ## 构建发布
 
 ```bash
@@ -290,7 +313,8 @@ ModerBox.Cli/
     ├── VideoCommand.cs              # 视频分析
     ├── PeriodicWorkCommand.cs       # 内置录波定期工作
     ├── SwitchReportCommand.cs       # 分合闸操作报表
-    └── ContributionCommand.cs       # 工作票贡献度计算
+    ├── ContributionCommand.cs       # 工作票贡献度计算
+    └── ThermalCommand.cs            # 红外测温台账（旧 ITMPC）
 ```
 
 ## 依赖项
@@ -308,6 +332,8 @@ ModerBox.Cli/
 - ModerBox.Comtrade.PeriodicWork - 内置录波定期工作
 - ModerBox.Comtrade.Export - COMTRADE 通道导出
 - ModerBox.ContributionCalculation - 工作票贡献度计算
+- ModerBox.Flir - 独立可复用的 FLIR 辐射 JPEG 读取、原始热图解码与测温
+- ModerBox.Thermal - 红外测温台账（使用 ModerBox.Flir 的元数据测温）
 
 ## 许可证
 

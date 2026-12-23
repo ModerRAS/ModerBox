@@ -62,5 +62,8 @@ class Program
 
         // 12. VideoCommand - video (analyze, folder subcommands) - 视频分析
         rootCommand.Add(VideoCommand.Create());
+
+        // 13. ThermalCommand - thermal (itmpc) - 红外测温台账（旧 ITMPC 功能，FLIR 元数据测温）
+        rootCommand.Add(ThermalCommand.Create());
     }
 }

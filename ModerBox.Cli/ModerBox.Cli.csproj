@@ -25,6 +25,8 @@
     <ProjectReference Include="..\ModerBox.Comtrade\ModerBox.Comtrade.csproj" />
     <ProjectReference Include="..\ModerBox.ContributionCalculation\ModerBox.ContributionCalculation.csproj" />
     <ProjectReference Include="..\ModerBox.VideoAnalysis\ModerBox.VideoAnalysis.csproj" />
+    <ProjectReference Include="..\ModerBox.Flir\ModerBox.Flir.csproj" />
+    <ProjectReference Include="..\ModerBox.Thermal\ModerBox.Thermal.csproj" />
   </ItemGroup>
 
   <ItemGroup>
