@@ -38,30 +38,29 @@ public sealed class RealSdkIntegrationTests
     }
 
     [TestMethod]
-    public void Read_KnownRadiometricJpeg_UsesInstalledSdkAndReturnsCompleteThermalSnapshot()
+    public void Read_RealRadiometricJpeg_UsesInstalledSdkAndReturnsCompleteThermalSnapshot()
     {
         var (imagePath, sdkDirectory) = RequireEnvironment();
         var reader = CreateRealReader(sdkDirectory);
 
         ThermalImageSnapshot snapshot = reader.Read(imagePath);
 
-        Assert.AreEqual(640, snapshot.Width);
-        Assert.AreEqual(480, snapshot.Height);
-        Assert.AreEqual(307200, snapshot.Temperatures.Length);
+        // Keep these checks image-independent: any radiometric JPEG accepted by the installed SDK may be supplied.
+        Assert.IsTrue(snapshot.Width > 0 && snapshot.Height > 0, "real image dimensions");
+        Assert.AreEqual((long)snapshot.Width * snapshot.Height, snapshot.Temperatures.Length, "one extracted temperature per pixel");
         Assert.IsTrue(snapshot.Temperatures.All(x => float.IsFinite(x)), "real temperatures must be finite Celsius values");
         float actualMin = snapshot.Temperatures.Min();
         float actualMax = snapshot.Temperatures.Max();
         Assert.AreEqual(actualMax, snapshot.MaxTemperature, 0.001, "SDK max must agree with the extracted matrix");
         Assert.AreEqual(actualMin, snapshot.MinTemperature, 0.001, "SDK min must agree with the extracted matrix");
-        Assert.IsTrue(snapshot.MaxTemperature > snapshot.MinTemperature && snapshot.MinTemperature > -100 && snapshot.MaxTemperature < 1000, "plausible Celsius range");
-        Assert.AreEqual("FLIR SC660", snapshot.CameraModel);
-        Assert.AreEqual("404003980", snapshot.CameraSerialNumber);
-        Assert.AreEqual(0.95, snapshot.Emissivity, 0.001);
-        Assert.AreEqual(1.0, snapshot.Distance, 0.001);
-        Assert.AreEqual(20.0, snapshot.AtmosphericTemperature, 0.01);
-        Assert.AreEqual(0.5, snapshot.RelativeHumidity, 0.001);
-        Assert.AreEqual(20.0, snapshot.ReflectedTemperature, 0.01);
-        Assert.IsTrue(snapshot.DateTaken.Year >= 2000, "real capture timestamp");
+        Assert.IsTrue(snapshot.MaxTemperature >= snapshot.MinTemperature && snapshot.MinTemperature > -273.15f && snapshot.MaxTemperature < 10000f, "plausible Celsius range");
+        Assert.IsFalse(string.IsNullOrWhiteSpace(snapshot.CameraModel), "real camera model");
+        Assert.IsFalse(string.IsNullOrWhiteSpace(snapshot.CameraSerialNumber), "real camera serial number");
+        Assert.IsTrue(snapshot.Emissivity > 0 && snapshot.Emissivity <= 1, "real emissivity setting");
+        Assert.IsTrue(snapshot.Distance >= 0, "real distance setting");
+        Assert.IsTrue(snapshot.RelativeHumidity >= 0 && snapshot.RelativeHumidity <= 1, "real relative humidity setting");
+        Assert.IsTrue(snapshot.AtmosphericTemperature > -273.15 && snapshot.ReflectedTemperature > -273.15, "plausible atmospheric/reflected Celsius settings");
+        Assert.IsTrue(snapshot.DateTaken.Year >= 1990, "real capture timestamp");
         Assert.IsTrue(snapshot.RawData.Length > 0, "real FLIR GetData bytes");
         CollectionAssert.AreEqual(new byte[] { 0x46, 0x46, 0x46, 0x00 }, snapshot.RawData.Take(4).ToArray(), "FLIR raw data signature");
         if (snapshot.VisualJpeg is { Length: > 0 })
