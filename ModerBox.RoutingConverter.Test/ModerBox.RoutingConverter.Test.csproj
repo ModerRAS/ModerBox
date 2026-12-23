@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <AcceptNPOIOSMFLicense>true</AcceptNPOIOSMFLicense>
+    <!-- Overridable so final integration can point at ProjectReference outputs. -->
+    <RoutingConverterArtifactsDir Condition="'$(RoutingConverterArtifactsDir)'==''">C:\Users\adqew\AppData\Local\Temp\moderbox-cleanroom-artifacts</RoutingConverterArtifactsDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="MSTest.TestAdapter" Version="3.9.3" />
+    <PackageReference Include="MSTest.TestFramework" Version="3.9.3" />
+    <PackageReference Include="NPOI" Version="2.7.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="ModerBox.RoutingConverter">
+      <HintPath>$(RoutingConverterArtifactsDir)\ModerBox.RoutingConverter.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Public contract: all dependency DLLs sit beside the core in the artifacts directory. -->
+    <None Include="$(RoutingConverterArtifactsDir)\*.dll" Exclude="$(RoutingConverterArtifactsDir)\ModerBox.RoutingConverter.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>%(Filename)%(Extension)</Link>
+    </None>
+    <None Include="$(RoutingConverterArtifactsDir)\flir-bridge\**\*" Condition="Exists('$(RoutingConverterArtifactsDir)\flir-bridge')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>flir-bridge\%(RecursiveDir)%(Filename)%(Extension)</Link>
+    </None>
+  </ItemGroup>
+
+</Project>
