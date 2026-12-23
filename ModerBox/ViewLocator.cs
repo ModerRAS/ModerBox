@@ -21,7 +21,8 @@ namespace ModerBox {
             { typeof(ComtradeExportViewModel), () => new ComtradeExport() },
             { typeof(SwitchOperationReportViewModel), () => new SwitchOperationReport() },
             { typeof(CableRoutingViewModel), () => new Views.UserControls.CableRouting() },
-            { typeof(VideoAnalysisViewModel), () => new Views.UserControls.VideoAnalysis() }
+            { typeof(VideoAnalysisViewModel), () => new Views.UserControls.VideoAnalysis() },
+            { typeof(RoutingConverterViewModel), () => new Views.UserControls.RoutingConverter() }
         };
 
         public Control? Build(object? data) {

@@ -1,4 +1,4 @@
-﻿using ReactiveUI;
+using ReactiveUI;
 using System.Collections.ObjectModel;
 using System.Linq;
 
@@ -27,7 +27,8 @@ namespace ModerBox.ViewModels {
                 new ComtradeExportViewModel { Title = "波形通道导出", Icon = "Save" },
                 new CableRoutingViewModel { Title = "电缆走向绘制", Icon = "Ruler" },
                 new VideoAnalysisViewModel { Title = "视频分析", Icon = "Play" },
-                new ContributionCalculationViewModel { Title = "工作票贡献度计算", Icon = "Calculate" }
+                new ContributionCalculationViewModel { Title = "工作票贡献度计算", Icon = "Calculate" },
+                new RoutingConverterViewModel { Title = "巡检路线转换", Icon = "Document" }
             };
             _currentPage = Pages.First();
         }

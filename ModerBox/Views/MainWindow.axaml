@@ -46,6 +46,9 @@
         <DataTemplate DataType="{x:Type vm:VideoAnalysisViewModel}">
             <views:VideoAnalysis/>
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:RoutingConverterViewModel}">
+            <views:RoutingConverter/>
+        </DataTemplate>
     </Window.DataTemplates>
 
     <Design.DataContext>

@@ -28,6 +28,18 @@
     <ProjectReference Include="..\ModerBox.CableRouting\ModerBox.CableRouting.csproj" />
     <ProjectReference Include="..\ModerBox.VideoAnalysis\ModerBox.VideoAnalysis.csproj" />
     <ProjectReference Include="..\ModerBox.ContributionCalculation\ModerBox.ContributionCalculation.csproj" />
+    <ProjectReference Include="..\ModerBox.RoutingConverter\ModerBox.RoutingConverter.csproj" />
+    <ProjectReference Include="..\ModerBox.RoutingConverter.FlirBridge\ModerBox.RoutingConverter.FlirBridge.csproj" ReferenceOutputAssembly="false" Private="false" SkipGetTargetFrameworkProperties="true" />
   </ItemGroup>
 
+  <PropertyGroup>
+    <FlirBridgeBuildDirectory>$(MSBuildProjectDirectory)\..\ModerBox.RoutingConverter.FlirBridge\bin\$(Configuration)\</FlirBridgeBuildDirectory>
+  </PropertyGroup>
+  <Target Name="CopyFlirBridgeToOutput" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Error Condition="!Exists('$(FlirBridgeBuildDirectory)ModerBox.RoutingConverter.FlirBridge.exe')" Text="FLIR bridge executable was not built: $(FlirBridgeBuildDirectory)ModerBox.RoutingConverter.FlirBridge.exe" />
+    <ItemGroup>
+      <FlirBridgeOutputFiles Include="$(FlirBridgeBuildDirectory)**\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(FlirBridgeOutputFiles)" DestinationFiles="@(FlirBridgeOutputFiles->'$(OutDir)flir-bridge\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
 </Project>
