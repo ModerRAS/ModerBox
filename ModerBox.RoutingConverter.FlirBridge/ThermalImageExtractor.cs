@@ -137,7 +137,14 @@ internal static class ThermalImageExtractor
         }
         else
         {
-            method = candidates.FirstOrDefault(m => m.GetParameters().Length == 1);
+            // Real FLIR SDKs expose both GetValues(Point[]) and GetValues(Rectangle). Prefer
+            // the rectangle overload: it requests every pixel directly and returns a flat row-major
+            // double[]; reflection metadata order is not guaranteed, and Point[] is not a rectangle.
+            method = candidates.FirstOrDefault(m =>
+            {
+                ParameterInfo[] ps = m.GetParameters();
+                return ps.Length == 1 && ps[0].ParameterType == typeof(Rectangle);
+            }) ?? candidates.FirstOrDefault(m => m.GetParameters().Length == 1);
             if (method == null) throw new MissingMethodException(type.FullName, "GetValues(Rectangle)/GetValues(int,int,int,int)");
             Type parameterType = method.GetParameters()[0].ParameterType;
             object rectangle = CreateRectangle(parameterType, width, height);
