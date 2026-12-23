@@ -7,8 +7,6 @@
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <AcceptNPOIOSMFLicense>true</AcceptNPOIOSMFLicense>
-    <!-- Overridable so final integration can point at ProjectReference outputs. -->
-    <RoutingConverterArtifactsDir Condition="'$(RoutingConverterArtifactsDir)'==''">C:\Users\adqew\AppData\Local\Temp\moderbox-cleanroom-artifacts</RoutingConverterArtifactsDir>
   </PropertyGroup>
 
   <ItemGroup>
@@ -19,22 +17,19 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Reference Include="ModerBox.RoutingConverter">
-      <HintPath>$(RoutingConverterArtifactsDir)\ModerBox.RoutingConverter.dll</HintPath>
-      <Private>true</Private>
-    </Reference>
+    <ProjectReference Include="..\ModerBox.RoutingConverter\ModerBox.RoutingConverter.csproj" />
+    <!-- Build-order dependency only: the net48/x86 bridge is copied into flir-bridge/ by the target below, never referenced by this net10 test assembly. -->
+    <ProjectReference Include="..\ModerBox.RoutingConverter.FlirBridge\ModerBox.RoutingConverter.FlirBridge.csproj" ReferenceOutputAssembly="false" Private="false" SkipGetTargetFrameworkProperties="true" />
   </ItemGroup>
 
-  <ItemGroup>
-    <!-- Public contract: all dependency DLLs sit beside the core in the artifacts directory. -->
-    <None Include="$(RoutingConverterArtifactsDir)\*.dll" Exclude="$(RoutingConverterArtifactsDir)\ModerBox.RoutingConverter.dll">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <Link>%(Filename)%(Extension)</Link>
-    </None>
-    <None Include="$(RoutingConverterArtifactsDir)\flir-bridge\**\*" Condition="Exists('$(RoutingConverterArtifactsDir)\flir-bridge')">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <Link>flir-bridge\%(RecursiveDir)%(Filename)%(Extension)</Link>
-    </None>
-  </ItemGroup>
-
+  <PropertyGroup>
+    <FlirBridgeBuildDirectory>$(MSBuildProjectDirectory)\..\ModerBox.RoutingConverter.FlirBridge\bin\$(Configuration)\</FlirBridgeBuildDirectory>
+  </PropertyGroup>
+  <Target Name="CopyFlirBridgeToTestOutput" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Error Condition="!Exists('$(FlirBridgeBuildDirectory)ModerBox.RoutingConverter.FlirBridge.exe')" Text="FLIR bridge executable was not built: $(FlirBridgeBuildDirectory)ModerBox.RoutingConverter.FlirBridge.exe" />
+    <ItemGroup>
+      <FlirBridgeOutputFiles Include="$(FlirBridgeBuildDirectory)**\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(FlirBridgeOutputFiles)" DestinationFiles="@(FlirBridgeOutputFiles->'$(OutDir)flir-bridge\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
 </Project>
