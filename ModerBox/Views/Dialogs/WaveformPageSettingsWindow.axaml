@@ -1,0 +1,91 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="ModerBox.Views.Dialogs.WaveformPageSettingsWindow"
+        Width="520" SizeToContent="Height" CanResize="False" WindowStartupLocation="CenterOwner"
+        Title="页面设置" Background="{DynamicResource ApplicationPageBackgroundThemeBrush}"
+        Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="14" ShowInTaskbar="False">
+    <Window.Styles>
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="16,14"/>
+        </Style>
+        <Style Selector="TextBlock.groupTitle">
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.fieldLabel">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+        </Style>
+        <Style Selector="TextBox.field">
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="CornerRadius" Value="4"/>
+        </Style>
+        <Style Selector="ComboBox.field">
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="CornerRadius" Value="4"/>
+        </Style>
+        <Style Selector="Button.dialog">
+            <Setter Property="MinWidth" Value="88"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="16,0"/>
+            <Setter Property="Margin" Value="8,0,0,0"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        </Style>
+    </Window.Styles>
+
+    <StackPanel Margin="24,20,24,20" Spacing="12">
+        <StackPanel Spacing="4">
+            <TextBlock Text="页面外观与标注" FontSize="24" FontWeight="SemiBold"/>
+            <TextBlock Text="调整当前页面的背景、波形标注与时间显示，修改只影响此页面。" FontSize="13"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+        </StackPanel>
+
+        <Border Classes="card">
+            <StackPanel Spacing="12">
+                <TextBlock Classes="groupTitle" Text="背景与着色"/>
+                <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="10">
+                    <TextBlock Grid.Row="0" Grid.Column="0" Classes="fieldLabel" Text="背景色"/>
+                    <ComboBox x:Name="BackgroundBox" Grid.Row="0" Grid.Column="1" Classes="field"/>
+                    <TextBlock Grid.Row="1" Grid.Column="0" Classes="fieldLabel" Text="自定义背景"/>
+                    <TextBox x:Name="CustomColorBox" Grid.Row="1" Grid.Column="1" Classes="field" Watermark="#RRGGBB，例如 #101828" TextChanged="OnCustomColorChanged"/>
+                    <CheckBox x:Name="ColorModeBox" Grid.Row="2" Grid.ColumnSpan="2" Margin="0,2,0,0"
+                              Content="按通道颜色显示波形（取消勾选时使用背景反色）"/>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+            <StackPanel Spacing="12">
+                <TextBlock Classes="groupTitle" Text="标签与时间"/>
+                <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="10">
+                    <TextBlock Grid.Row="0" Grid.Column="0" Classes="fieldLabel" Text="右侧数值标签"/>
+                    <ComboBox x:Name="ValueDisplayBox" Grid.Row="0" Grid.Column="1" Classes="field"/>
+                    <TextBlock Grid.Row="1" Grid.Column="0" Classes="fieldLabel" Text="时间单位"/>
+                    <ComboBox x:Name="TimeUnitBox" Grid.Row="1" Grid.Column="1" Classes="field"/>
+                    <TextBlock Grid.Row="2" Grid.Column="0" Classes="fieldLabel" Text="数值格式"/>
+                    <ComboBox x:Name="DecimalsBox" Grid.Row="2" Grid.Column="1" Classes="field"/>
+                    <CheckBox x:Name="RelativeTimeBox" Grid.Row="3" Grid.ColumnSpan="2" Margin="0,2,0,0"
+                              Content="时间轴相对于游标 X0 显示（0.000 ms 位于 X0）"/>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <TextBlock Margin="2,2,2,4" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"
+                   Text="提示：页面设置只改变当前页面的显示，可在“配置与导出 → 保存配置”中持久化。"/>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,4,0,0">
+            <Button x:Name="CancelButton" Classes="dialog" Content="取消" Click="OnCancelClick" IsCancel="True"/>
+            <Button x:Name="OkButton" Classes="dialog accent" Content="确定" Click="OnOkClick" IsDefault="True"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

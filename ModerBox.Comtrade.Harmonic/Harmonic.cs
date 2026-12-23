@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Data.Common;
@@ -16,12 +16,16 @@ namespace ModerBox.Comtrade.Harmonic {
         }
 
         public List<HarmonicData> Calculate(bool HighPrecision) {
-            var harmonicDataList = new List<HarmonicData>();
+            var sources = comtradeInfo?.AData ?? new List<AnalogInfo>();
+            var results = new HarmonicData[sources.Count * 11];
             var offset = CycSample;
             if (HighPrecision) {
                 offset = 1;
             }
-            Parallel.ForEach(comtradeInfo.AData, data => {
+            if (offset <= 0) offset = Math.Max(1, sources.Count > 0 ? sources[0].Data?.Length ?? 0 : 1);
+            Parallel.For(0, sources.Count, channelIndex => {
+                var data = sources[channelIndex];
+                var samples = data.Data ?? Array.Empty<double>();
                 Parallel.For(0, 11, j => {
                     var tmp = new HarmonicData() {
                         Name = data.Name,
@@ -30,17 +34,18 @@ namespace ModerBox.Comtrade.Harmonic {
                         Skip = 0,
                         HarmonicRms = 0.0
                     };
-                    for (var i = 0; i < data.Data.Length; i+=offset) {
-                        var HarmonicRms = HarmonicCalculate(data.Data, i, j, CycSample);
+                    for (var i = 0; i < samples.Length; i+=offset) {
+                        var HarmonicRms = HarmonicCalculate(samples, i, j, CycSample);
                         if (HarmonicRms > tmp.HarmonicRms) {
                             tmp.Skip = i;
                             tmp.HarmonicRms = HarmonicRms;
                         }
                     }
-                    harmonicDataList.Add(tmp);
+                    // 每个 (通道, 次数) 写入独立槽位，避免并行 Add 造成丢失或损坏结果。
+                    results[channelIndex * 11 + j] = tmp;
                 });
             });
-            return harmonicDataList;
+            return results.Where(item => item != null).ToList();
         }
         
         public async Task ReadFromFile(string cfgFileName) {

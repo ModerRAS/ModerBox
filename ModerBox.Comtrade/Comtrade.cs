@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -473,6 +473,9 @@ namespace ModerBox.Comtrade {
                     comtradeInfo.DData[m].Data = new int[comtradeInfo.EndSamp];
                 }
             }
+            if (comtradeInfo.TimeMs is null || comtradeInfo.TimeMs.Length != comtradeInfo.EndSamp) {
+                comtradeInfo.TimeMs = new double[comtradeInfo.EndSamp];
+            }
 
             double[] firstSampleAnalogValues = new double[comtradeInfo.AnalogCount];
             
@@ -533,8 +536,9 @@ namespace ModerBox.Comtrade {
                 }
                 
                 datBinaryReader.ReadUInt32(); // Sample number
-                datBinaryReader.ReadUInt32(); // Timestamp
-                
+                uint timestamp = datBinaryReader.ReadUInt32();
+                comtradeInfo.TimeMs[sampleIndex] = timestamp * comtradeInfo.TimeMult / 1000.0;
+
                 for (int analogIndex = 0; analogIndex < comtradeInfo.AnalogCount; analogIndex++) {
                     AnalogInfo currentAnalogInfo = comtradeInfo.AData[analogIndex];
                     
@@ -589,8 +593,9 @@ namespace ModerBox.Comtrade {
                 }
                 
                 datBinaryReader.ReadUInt32(); // Sample number
-                datBinaryReader.ReadUInt32(); // Timestamp
-                
+                uint timestamp = datBinaryReader.ReadUInt32();
+                comtradeInfo.TimeMs[sampleIndex] = timestamp * comtradeInfo.TimeMult / 1000.0;
+
                 for (int analogIndex = 0; analogIndex < comtradeInfo.AnalogCount; analogIndex++) {
                     AnalogInfo currentAnalogInfo = comtradeInfo.AData[analogIndex];
                     
@@ -653,8 +658,13 @@ namespace ModerBox.Comtrade {
             // Skip sample number
             GetNextToken(ref span);
 
-            // Skip timestamp
-            GetNextToken(ref span);
+            // Timestamp (microseconds after applying time multiplication factor)
+            ReadOnlySpan<char> timestampToken = GetNextToken(ref span);
+            if (double.TryParse(timestampToken, NumberStyles.Any, CultureInfo.InvariantCulture, out double rawTimestamp)) {
+                comtradeInfo.TimeMs[sampleIndex] = rawTimestamp * comtradeInfo.TimeMult / 1000.0;
+            } else {
+                comtradeInfo.TimeMs[sampleIndex] = sampleIndex == 0 ? 0 : comtradeInfo.TimeMs[sampleIndex - 1];
+            }
 
             // Parse analog values
             for (int analogIndex = 0; analogIndex < comtradeInfo.AnalogCount; analogIndex++) {

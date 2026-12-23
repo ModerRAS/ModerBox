@@ -1,0 +1,111 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="ModerBox.Views.Dialogs.WaveformChannelSettingsWindow"
+        Width="900" Height="570" MinWidth="820" MinHeight="520" CanResize="True" WindowStartupLocation="CenterOwner"
+        Title="通道设置" Background="{DynamicResource ApplicationPageBackgroundThemeBrush}"
+        Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="14" ShowInTaskbar="False">
+    <Window.Styles>
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="14"/>
+        </Style>
+        <Style Selector="TextBlock.groupTitle">
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.fieldLabel">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+        </Style>
+        <Style Selector="TextBox.field">
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="CornerRadius" Value="4"/>
+        </Style>
+        <Style Selector="ComboBox.field">
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="CornerRadius" Value="4"/>
+        </Style>
+        <Style Selector="Button.listAction">
+            <Setter Property="MinWidth" Value="72"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.dialog">
+            <Setter Property="MinWidth" Value="88"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="16,0"/>
+            <Setter Property="Margin" Value="8,0,0,0"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+    </Window.Styles>
+
+    <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="12" Margin="24,20,24,20">
+        <StackPanel Grid.Row="0" Spacing="4">
+            <TextBlock Text="通道显示与排序" FontSize="24" FontWeight="SemiBold"/>
+            <TextBlock Text="选择通道调整名称、颜色、量程或显示顺序，修改会立即反映到当前页面。" FontSize="13"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+        </StackPanel>
+
+        <Grid Grid.Row="1" ColumnDefinitions="330,*">
+            <Border Grid.Column="0" Classes="card">
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <TextBlock Grid.Row="0" Classes="groupTitle" Text="当前页面通道" Margin="2,0,2,10"/>
+                    <Border Grid.Row="1" CornerRadius="6" ClipToBounds="True"
+                            Background="{DynamicResource ControlFillColorDefaultBrush}"
+                            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1">
+                        <ListBox x:Name="TraceList" SelectionChanged="OnTraceSelectionChanged" SelectionMode="Single"
+                                 Background="Transparent" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                 BorderThickness="0" Padding="2" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+                    </Border>
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,10,0,0">
+                        <Button x:Name="UpButton" Classes="listAction" Content="上移" Click="OnMoveUpClick"/>
+                        <Button x:Name="DownButton" Classes="listAction" Margin="8,0,0,0" Content="下移" Click="OnMoveDownClick"/>
+                        <Button x:Name="DeleteButton" Classes="listAction" Margin="8,0,0,0" Content="删除" Click="OnDeleteClick"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="1" Margin="14,0,0,0" Classes="card" Padding="20,16">
+                <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,*" ColumnDefinitions="128,*">
+                    <TextBlock Grid.Row="0" Grid.ColumnSpan="2" Classes="groupTitle" Text="通道属性" Margin="0,0,0,12"/>
+                    <TextBlock Grid.Row="1" Classes="fieldLabel" Text="名称"/>
+                    <TextBox x:Name="NameBox" Grid.Row="1" Grid.Column="1" Classes="field" Margin="0,0,0,8" TextChanged="OnNameChanged"/>
+                    <TextBlock Grid.Row="2" Classes="fieldLabel" Text="颜色"/>
+                    <ComboBox x:Name="ColorBox" Grid.Row="2" Grid.Column="1" Classes="field" Margin="0,0,0,8" SelectionChanged="OnColorChanged"/>
+                    <TextBlock Grid.Row="3" Classes="fieldLabel" Text="单位"/>
+                    <TextBox x:Name="UnitBox" Grid.Row="3" Grid.Column="1" Classes="field" Margin="0,0,0,8" TextChanged="OnUnitChanged"/>
+                    <TextBlock Grid.Row="4" Classes="fieldLabel" Text="相别"/>
+                    <TextBox x:Name="PhaseBox" Grid.Row="4" Grid.Column="1" Classes="field" Margin="0,0,0,8" TextChanged="OnPhaseChanged" Watermark="A / B / C / N 或留空"/>
+                    <TextBlock Grid.Row="5" Classes="fieldLabel" Text="满度（± 量程）"/>
+                    <TextBox x:Name="ScaleBox" Grid.Row="5" Grid.Column="1" Classes="field" Margin="0,0,0,8" TextChanged="OnScaleChanged"/>
+                    <TextBlock Grid.Row="6" Classes="fieldLabel" Text="放大倍数"/>
+                    <TextBox x:Name="ZoomBox" Grid.Row="6" Grid.Column="1" Classes="field" Margin="0,0,0,8" TextChanged="OnZoomChanged"/>
+                    <CheckBox x:Name="VisibleBox" Grid.Row="7" Grid.ColumnSpan="2" Margin="0,6,0,0"
+                              Content="在当前页面显示此通道" Click="OnVisibleClick"/>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Border Grid.Row="2" CornerRadius="6" Padding="12,8" Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+            <TextBlock FontSize="12" LineHeight="18" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"
+                       Text="模拟量的半屏显示范围为“满度 ÷ 放大倍数”。上移 / 下移：模拟量调整整组顺序，状态量在组内调整顺序。取消将恢复打开窗口前的设置。"/>
+        </Border>
+
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button x:Name="CancelButton" Classes="dialog" Content="取消" Click="OnCancelClick" IsCancel="True"/>
+            <Button x:Name="OkButton" Classes="dialog accent" Content="确定" Click="OnOkClick" IsDefault="True"/>
+        </StackPanel>
+    </Grid>
+</Window>

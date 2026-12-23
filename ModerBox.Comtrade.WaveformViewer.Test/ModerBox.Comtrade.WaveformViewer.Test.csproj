@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="MSTest.TestAdapter" Version="3.9.3" />
+    <PackageReference Include="MSTest.TestFramework" Version="3.9.3" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ModerBox.Comtrade.WaveformViewer\ModerBox.Comtrade.WaveformViewer.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+    <Content Include="..\ModerBox.Comtrade.FilterWaveform.Test\TestData\ArcReignition_Early_A.cfg" Link="TestData\ArcReignition_Early_A.cfg" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\ModerBox.Comtrade.FilterWaveform.Test\TestData\ArcReignition_Early_A.dat" Link="TestData\ArcReignition_Early_A.dat" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\ModerBox.Comtrade.FilterWaveform.Test\TestData\滤波器合闸波形.cfg" Link="TestData\滤波器合闸波形.cfg" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\ModerBox.Comtrade.FilterWaveform.Test\TestData\滤波器合闸波形.dat" Link="TestData\滤波器合闸波形.dat" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\ModerBox.Comtrade.FilterWaveform.Test\TestData\滤波器合闸波形-选相合闸测试1.cfg" Link="TestData\滤波器合闸波形-选相合闸测试1.cfg" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\ModerBox.Comtrade.FilterWaveform.Test\TestData\滤波器合闸波形-选相合闸测试1.dat" Link="TestData\滤波器合闸波形-选相合闸测试1.dat" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
