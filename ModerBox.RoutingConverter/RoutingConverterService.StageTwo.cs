@@ -52,7 +52,7 @@ public sealed partial class RoutingConverterService
             string[] topFiles;
             try
             {
-                topFiles = Directory.GetFiles(fullDirectory, "*", SearchOption.TopDirectoryOnly);
+                topFiles = Directory.GetFiles(fullDirectory);
             }
             catch (Exception ex)
             {
@@ -81,18 +81,18 @@ public sealed partial class RoutingConverterService
             }
             Log(ConversionLogLevel.Info, $"使用 route.xml：{routePath}");
 
-            // 2) 顶层包含 original（忽略大小写）的第一个 .zip（按文件名序数排序保证确定性）
-            string? originalFile = topFiles
-                .Where(f =>
+            // 2) 原程序语义：Directory.GetFiles(fullDirectory) 完整路径（含目录）小写包含 original 且扩展名小写为 .zip，取枚举首个
+            string? originalFile = null;
+            foreach (string candidate in topFiles)
+            {
+                string lowered = candidate.ToLowerInvariant();
+                if (Path.GetExtension(lowered) == ".zip" && lowered.Contains("original"))
                 {
-                    string name = Path.GetFileName(f);
-                    return name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
-                        && name.IndexOf("original", StringComparison.OrdinalIgnoreCase) >= 0;
-                })
-                .OrderBy(f => Path.GetFileName(f), StringComparer.OrdinalIgnoreCase)
-                .ThenBy(f => Path.GetFileName(f), StringComparer.Ordinal)
-                .FirstOrDefault();
-            if (originalFile == null) return Fail($"巡检目录顶层缺少文件名包含 Original 的原始计划 ZIP：{fullDirectory}");
+                    originalFile = candidate;
+                    break;
+                }
+            }
+            if (originalFile == null) return Fail($"巡检目录缺少原始计划 ZIP：Directory.GetFiles 返回的完整路径（含目录）小写须包含 original 且扩展名为 .zip（目录：{fullDirectory}）。");
             originalZipPath = Path.GetFullPath(originalFile);
 
             byte[] xlsBytes;
@@ -104,13 +104,12 @@ public sealed partial class RoutingConverterService
                 ZipArchiveEntry? entry = null;
                 foreach (ZipArchiveEntry candidate in archive.Entries)
                 {
-                    if (!IsTopLevelZipEntryName(candidate.FullName)) continue;
                     if (!candidate.FullName.EndsWith(".xls", StringComparison.OrdinalIgnoreCase)) continue;
                     entry = candidate;
                     break;
                 }
-                if (entry == null) return Fail($"原始计划 ZIP 顶层未找到 .xls 工作簿：{Path.GetFileName(originalZipPath)}");
-                xlsEntryName = entry.FullName;
+                if (entry == null) return Fail($"原始计划 ZIP 中未找到 .xls 工作簿：{Path.GetFileName(originalZipPath)}");
+                xlsEntryName = entry.Name;
                 using Stream entryStream = entry.Open();
                 using var buffer = new MemoryStream();
                 entryStream.CopyTo(buffer);
@@ -192,7 +191,6 @@ public sealed partial class RoutingConverterService
                     string substationId = sheetData.SubstationId;
                     List<RoutingPlanRow> originalRows = sheetData.Rows;
                     var appended = new List<RoutingPlanRow>();
-                    var usedRowIndexes = new HashSet<int>();
                     int deviceTotal = 0;
                     int matchedDevices = 0;
                     int skippedDevices = 0;
@@ -204,14 +202,13 @@ public sealed partial class RoutingConverterService
                             foreach (RouteDevice device in unit.Devices ?? new List<RouteDevice>())
                             {
                                 deviceTotal++;
-                                int rowIndex = FindMatchingRowIndex(originalRows, device, subtask, unit, usedRowIndexes);
+                                int rowIndex = FindMatchingRowIndex(originalRows, device, subtask, unit);
                                 if (rowIndex < 0)
                                 {
                                     skippedDevices++;
                                     Log(ConversionLogLevel.Warning, $"未找到设备“{device.Name}”（measurepoint={device.Measurepoint}，MeasurementPart={device.MeasurementPart}）对应的原始计划行，已跳过。");
                                     continue;
                                 }
-                                usedRowIndexes.Add(rowIndex);
                                 matchedDevices++;
                                 RoutingPlanRow original = originalRows[rowIndex];
                                 RoutingPlanRow copy = original.Clone();
@@ -245,7 +242,8 @@ public sealed partial class RoutingConverterService
                     var groups = new Dictionary<string, List<RoutingPlanRow>>(StringComparer.Ordinal);
                     foreach (RoutingPlanRow copy in appended)
                     {
-                        string key = copy.MeasurementPointId.Trim().ToLowerInvariant();
+                        string? key = GetAbnormalPropagationGroupKey(copy.MeasurementPointId);
+                        if (key == null) continue;
                         if (!groups.TryGetValue(key, out List<RoutingPlanRow>? group))
                         {
                             group = new List<RoutingPlanRow>();
@@ -431,42 +429,42 @@ public sealed partial class RoutingConverterService
         }
     }
 
-    /// <summary>
-    /// 在原始计划行中为设备找匹配行：优先 H 列 Trim 后等于 Device.MeasurementPart（Trim 后），
-    /// 否则回退 C==Device.name、J==Device.measurepoint、F==Subtask.name、B==Unit.name（两侧均 Trim 后精确比较，区分大小写）。
-    /// 同等条件下优先尚未被前面的设备使用的行（按键取第一条）；若全部已使用则允许复用第一条。
-    /// </summary>
-    private static int FindMatchingRowIndex(List<RoutingPlanRow> rows, RouteDevice device, RouteSubtask subtask, RouteUnit unit, HashSet<int> usedRowIndexes)
+    /// <summary>异常传播分组键：H Trim 后 ToLowerInvariant；Trim 后为空返回 null（空/空白键不参与传播组）。</summary>
+    internal static string? GetAbnormalPropagationGroupKey(string? measurementPointId)
     {
-        string part = (device.MeasurementPart ?? string.Empty).Trim();
-        string deviceName = (device.Name ?? string.Empty).Trim();
-        string measurepoint = (device.Measurepoint ?? string.Empty).Trim();
-        string subtaskName = (subtask.Name ?? string.Empty).Trim();
-        string unitName = (unit.Name ?? string.Empty).Trim();
-        int primaryAny = -1, primaryUnused = -1, fallbackAny = -1, fallbackUnused = -1;
+        string key = (measurementPointId ?? string.Empty).Trim().ToLowerInvariant();
+        return key.Length == 0 ? null : key;
+    }
+
+    /// <summary>
+    /// 原程序精确匹配语义（v1.1）：不 Trim、区分大小写 Ordinal；先按行序找 H==Device.MeasurementPart 的第一行，
+    /// 否则按行序找同时满足 C==Device.name、J==Device.measurepoint、F==Subtask.name、B==Unit.name 的第一行；
+    /// 不消费已用原始行，多个 Device 可复用同一行。
+    /// </summary>
+    private static int FindMatchingRowIndex(List<RoutingPlanRow> rows, RouteDevice device, RouteSubtask subtask, RouteUnit unit)
+    {
+        string part = device.MeasurementPart ?? string.Empty;
+        string deviceName = device.Name ?? string.Empty;
+        string measurepoint = device.Measurepoint ?? string.Empty;
+        string subtaskName = subtask.Name ?? string.Empty;
+        string unitName = unit.Name ?? string.Empty;
         for (int i = 0; i < rows.Count; i++)
         {
             RoutingPlanRow row = rows[i];
-            bool primary = string.Equals(row.MeasurementPointId.Trim(), part, StringComparison.Ordinal);
-            if (primary)
+            if (string.Equals(row.MeasurementPointId, part, StringComparison.Ordinal)) return i;
+        }
+        for (int i = 0; i < rows.Count; i++)
+        {
+            RoutingPlanRow row = rows[i];
+            if (string.Equals(row.DeviceName, deviceName, StringComparison.Ordinal)
+                && string.Equals(row.MeasurementPart, measurepoint, StringComparison.Ordinal)
+                && string.Equals(row.SubtaskName, subtaskName, StringComparison.Ordinal)
+                && string.Equals(row.UnitName, unitName, StringComparison.Ordinal))
             {
-                if (primaryAny < 0) primaryAny = i;
-                if (primaryUnused < 0 && !usedRowIndexes.Contains(i)) primaryUnused = i;
-            }
-            bool fallback = string.Equals(row.DeviceName.Trim(), deviceName, StringComparison.Ordinal)
-                && string.Equals(row.MeasurementPart.Trim(), measurepoint, StringComparison.Ordinal)
-                && string.Equals(row.SubtaskName.Trim(), subtaskName, StringComparison.Ordinal)
-                && string.Equals(row.UnitName.Trim(), unitName, StringComparison.Ordinal);
-            if (fallback)
-            {
-                if (fallbackAny < 0) fallbackAny = i;
-                if (fallbackUnused < 0 && !usedRowIndexes.Contains(i)) fallbackUnused = i;
+                return i;
             }
         }
-        if (primaryUnused >= 0) return primaryUnused;
-        if (primaryAny >= 0) return primaryAny;
-        if (fallbackUnused >= 0) return fallbackUnused;
-        return fallbackAny;
+        return -1;
     }
 
     /// <summary>数据区清理的 0 基终止行：取旧数据终止行（6+原始行数）与 B 列首个 Trim 后为空的行中的较大者。</summary>

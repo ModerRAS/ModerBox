@@ -6,8 +6,8 @@ namespace ModerBox.RoutingConverter;
 /// <summary>route.xml 的内存模型（根元素 RoutingList）。</summary>
 public sealed class RoutingListDocument
 {
-    /// <summary>根属性 version（阶段一固定写 "1.0"）。</summary>
-    public string Version { get; set; } = "1.0";
+    /// <summary>根属性 version（v1.1：默认并生成 "1"；解析端不校验数值，保留原文）。</summary>
+    public string Version { get; set; } = "1";
 
     /// <summary>根属性 sourcexls：ZIP 内 XLS 条目文件名。</summary>
     public string SourceXls { get; set; } = string.Empty;
@@ -52,7 +52,7 @@ public sealed class RouteDevice
 {
     /// <summary>XML 属性 name（C 列 Trim 后）。</summary>
     public string Name { get; set; } = string.Empty;
-    /// <summary>XML 属性 DeviceId（D 列 Trim 后；保留该大小写）。</summary>
+    /// <summary>D 列设备 ID 的便利属性；不序列化进 route.xml（XML 仅六属性），解析时对旧/未知 DeviceId 属性容错读入。</summary>
     public string DeviceId { get; set; } = string.Empty;
     /// <summary>XML 属性 measurepoint（J 列 Trim 后）。</summary>
     public string Measurepoint { get; set; } = string.Empty;
@@ -62,6 +62,8 @@ public sealed class RouteDevice
     public string AbnormalImage { get; set; } = string.Empty;
     /// <summary>XML 属性 MeasurementPart（H 列 Trim 后；保留该大小写）。</summary>
     public string MeasurementPart { get; set; } = string.Empty;
+    /// <summary>XML 属性 RowNumber（1 基 Excel 数据行号；解析缺失或无效默认 0；生成时首数据行 7 递增）。</summary>
+    public int RowNumber { get; set; }
 }
 
 /// <summary>

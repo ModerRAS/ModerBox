@@ -40,8 +40,7 @@ internal static class Program
     {
         if (args == null || args.Length == 0)
         {
-            Console.Error.WriteLine(Usage);
-            return 2;
+            return UsageError("Missing arguments.");
         }
 
         bool check = false;

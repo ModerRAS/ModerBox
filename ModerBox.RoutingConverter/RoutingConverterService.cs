@@ -85,14 +85,13 @@ public sealed partial class RoutingConverterService
                 ZipArchiveEntry? entry = null;
                 foreach (ZipArchiveEntry candidate in archive.Entries)
                 {
-                    if (!IsTopLevelZipEntryName(candidate.FullName)) continue;
                     if (!candidate.FullName.EndsWith(".xls", StringComparison.OrdinalIgnoreCase)) continue;
                     entry = candidate;
                     break;
                 }
                 if (entry == null)
-                    return Fail($"ZIP 顶层未找到 .xls 工作簿：{fullZip}");
-                entryName = entry.FullName;
+                    return Fail($"ZIP 中未找到 .xls 工作簿：{fullZip}");
+                entryName = entry.Name;
                 using Stream entryStream = entry.Open();
                 using var buffer = new MemoryStream();
                 entryStream.CopyTo(buffer);
@@ -205,7 +204,7 @@ public sealed partial class RoutingConverterService
     {
         var document = new RoutingListDocument
         {
-            Version = "1.0",
+            Version = "1",
             SourceXls = sourceXlsEntryName
         };
         foreach (PlanSheetData sheet in sheets)
@@ -245,7 +244,8 @@ public sealed partial class RoutingConverterService
                     Measurepoint = row.MeasurementPart.Trim(),
                     NormalImage = row.NormalInspectionImageName.Trim(),
                     AbnormalImage = row.AbnormalImageName.Trim(),
-                    MeasurementPart = row.MeasurementPointId.Trim()
+                    MeasurementPart = row.MeasurementPointId.Trim(),
+                    RowNumber = row.RowNumber
                 });
             }
             document.Substations.Add(substation);
@@ -253,12 +253,4 @@ public sealed partial class RoutingConverterService
         return document;
     }
 
-    /// <summary>ZIP 顶层条目：非空、不含目录分隔符、不是 . 或 ..、不是以 / 结尾的目录项。</summary>
-    internal static bool IsTopLevelZipEntryName(string? name)
-    {
-        if (string.IsNullOrEmpty(name)) return false;
-        if (name.IndexOf('/') >= 0 || name.IndexOf('\\') >= 0) return false;
-        if (name == "." || name == "..") return false;
-        return true;
-    }
 }

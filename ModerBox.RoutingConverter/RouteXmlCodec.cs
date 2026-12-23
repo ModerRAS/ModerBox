@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Xml;
@@ -46,7 +47,7 @@ public static class RouteXmlCodec
 
         var result = new RoutingListDocument
         {
-            Version = Attribute(root, "version") ?? "1.0",
+            Version = Attribute(root, "version") ?? "1",
             SourceXls = Attribute(root, "sourcexls") ?? string.Empty
         };
 
@@ -73,7 +74,8 @@ public static class RouteXmlCodec
                             Measurepoint = Attribute(deviceElement, "measurepoint") ?? string.Empty,
                             NormalImage = Attribute(deviceElement, "normalimage") ?? Attribute(deviceElement, "normalImage") ?? string.Empty,
                             AbnormalImage = Attribute(deviceElement, "abnormalimage") ?? Attribute(deviceElement, "abnormalImage") ?? string.Empty,
-                            MeasurementPart = Attribute(deviceElement, "MeasurementPart") ?? string.Empty
+                            MeasurementPart = Attribute(deviceElement, "MeasurementPart") ?? string.Empty,
+                            RowNumber = ParseRowNumber(Attribute(deviceElement, "RowNumber"))
                         });
                     }
                     subtask.Units.Add(unit);
@@ -88,14 +90,14 @@ public static class RouteXmlCodec
     /// <summary>
     /// 序列化为 UTF-8（无 BOM）route.xml 文本（含 XML 声明，2 空格缩进，LF 换行）。
     /// 属性顺序：RoutingList: version, sourcexls；Substation: name, date, status；Subtask/Unit: name；
-    /// Device: name, DeviceId, measurepoint, normalimage, abnormalimage, MeasurementPart。空值也输出为空属性。
+    /// Device: name, measurepoint, MeasurementPart, normalimage, abnormalimage, RowNumber（仅此六项，DeviceId 不序列化）。空值也输出为空属性。
     /// </summary>
     public static string Serialize(RoutingListDocument document)
     {
         if (document == null) throw new ArgumentNullException(nameof(document));
 
         var root = new XElement("RoutingList",
-            new XAttribute("version", document.Version ?? string.Empty),
+            new XAttribute("version", document.Version ?? "1"),
             new XAttribute("sourcexls", document.SourceXls ?? string.Empty));
 
         foreach (RouteSubstation substation in document.Substations ?? new List<RouteSubstation>())
@@ -114,11 +116,11 @@ public static class RouteXmlCodec
                     {
                         unitElement.Add(new XElement("Device",
                             new XAttribute("name", device.Name ?? string.Empty),
-                            new XAttribute("DeviceId", device.DeviceId ?? string.Empty),
                             new XAttribute("measurepoint", device.Measurepoint ?? string.Empty),
+                            new XAttribute("MeasurementPart", device.MeasurementPart ?? string.Empty),
                             new XAttribute("normalimage", device.NormalImage ?? string.Empty),
                             new XAttribute("abnormalimage", device.AbnormalImage ?? string.Empty),
-                            new XAttribute("MeasurementPart", device.MeasurementPart ?? string.Empty)));
+                            new XAttribute("RowNumber", device.RowNumber.ToString(CultureInfo.InvariantCulture))));
                     }
                     taskElement.Add(unitElement);
                 }
@@ -147,6 +149,12 @@ public static class RouteXmlCodec
     {
         if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("路径不能为空。", nameof(path));
         File.WriteAllText(Path.GetFullPath(path), Serialize(document), Utf8NoBom);
+    }
+
+    private static int ParseRowNumber(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return 0;
+        return int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value) ? value : 0;
     }
 
     private static string? Attribute(XElement element, string name)
