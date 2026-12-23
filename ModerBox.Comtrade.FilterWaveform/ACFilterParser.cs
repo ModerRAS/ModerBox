@@ -1,5 +1,5 @@
-﻿using ModerBox.Common;
-using Newtonsoft.Json;
+using ModerBox.Common;
+using System.Text.Json;
 using SkiaSharp;
 using System;
 using System.Collections.Concurrent;
@@ -82,12 +82,12 @@ namespace ModerBox.Comtrade.FilterWaveform {
         /// </summary>
         public async Task GetFilterData() {
             var dataJson = await File.ReadAllTextAsync(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ACFilterData.json"));
-            ACFilterData = JsonConvert.DeserializeObject<List<ACFilter>>(dataJson) ?? new List<ACFilter>();
+            ACFilterData = JsonSerializer.Deserialize(dataJson, ACFilterDataJsonContext.Default.ListACFilter) ?? new List<ACFilter>();
 
             _filtersByPhaseASwitchClose.Clear();
             foreach (var f in ACFilterData) {
                 if (!string.IsNullOrWhiteSpace(f.PhaseASwitchClose)) {
-                    _filtersByPhaseASwitchClose.TryAdd(f.PhaseASwitchClose, f);
+                    _filtersByPhaseASwitchClose.TryAdd(ChannelNameMatcher.Normalize(f.PhaseASwitchClose), f);
                 }
             }
         }
@@ -283,10 +283,13 @@ namespace ModerBox.Comtrade.FilterWaveform {
 
             var digitalNames = new HashSet<string>(comtradeInfo.DData.Select(d => d.Name), StringComparer.Ordinal);
             var analogNames = new HashSet<string>(comtradeInfo.AData.Select(a => a.Name), StringComparer.Ordinal);
+            var normalizedDigitalNames = new HashSet<string>(digitalNames.Select(ChannelNameMatcher.Normalize), StringComparer.Ordinal);
+            var normalizedAnalogNames = new HashSet<string>(analogNames.Select(ChannelNameMatcher.Normalize), StringComparer.Ordinal);
 
             // 只要存在任意一个滤波器配置在当前 CFG 中能完整匹配所需通道，就认为“相关”
             foreach (var digitalName in digitalNames) {
-                if (_filtersByPhaseASwitchClose.TryGetValue(digitalName, out var f) && HasRequiredChannels(f, digitalNames, analogNames)) {
+                if (_filtersByPhaseASwitchClose.TryGetValue(ChannelNameMatcher.Normalize(digitalName), out var f) &&
+                    HasRequiredChannels(f, normalizedDigitalNames, normalizedAnalogNames)) {
                     await comtradeInfo.EnsureDatLoadedAsync();
                     return comtradeInfo;
                 }
@@ -295,29 +298,30 @@ namespace ModerBox.Comtrade.FilterWaveform {
             return null;
         }
 
-        private static bool HasRequiredChannels(ACFilter f, HashSet<string> digitalNames, HashSet<string> analogNames) {
+        private static bool HasRequiredChannels(ACFilter f, HashSet<string> normalizedDigitalNames, HashSet<string> normalizedAnalogNames) {
             return
                 // digital
-                digitalNames.Contains(f.PhaseASwitchClose) &&
-                digitalNames.Contains(f.PhaseBSwitchClose) &&
-                digitalNames.Contains(f.PhaseCSwitchClose) &&
-                digitalNames.Contains(f.PhaseASwitchOpen) &&
-                digitalNames.Contains(f.PhaseBSwitchOpen) &&
-                digitalNames.Contains(f.PhaseCSwitchOpen) &&
+                normalizedDigitalNames.Contains(ChannelNameMatcher.Normalize(f.PhaseASwitchClose)) &&
+                normalizedDigitalNames.Contains(ChannelNameMatcher.Normalize(f.PhaseBSwitchClose)) &&
+                normalizedDigitalNames.Contains(ChannelNameMatcher.Normalize(f.PhaseCSwitchClose)) &&
+                normalizedDigitalNames.Contains(ChannelNameMatcher.Normalize(f.PhaseASwitchOpen)) &&
+                normalizedDigitalNames.Contains(ChannelNameMatcher.Normalize(f.PhaseBSwitchOpen)) &&
+                normalizedDigitalNames.Contains(ChannelNameMatcher.Normalize(f.PhaseCSwitchOpen)) &&
                 // analog
-                analogNames.Contains(f.PhaseACurrentWave) &&
-                analogNames.Contains(f.PhaseBCurrentWave) &&
-                analogNames.Contains(f.PhaseCCurrentWave) &&
-                analogNames.Contains(f.PhaseAVoltageWave) &&
-                analogNames.Contains(f.PhaseBVoltageWave) &&
-                analogNames.Contains(f.PhaseCVoltageWave);
+                normalizedAnalogNames.Contains(ChannelNameMatcher.Normalize(f.PhaseACurrentWave)) &&
+                normalizedAnalogNames.Contains(ChannelNameMatcher.Normalize(f.PhaseBCurrentWave)) &&
+                normalizedAnalogNames.Contains(ChannelNameMatcher.Normalize(f.PhaseCCurrentWave)) &&
+                normalizedAnalogNames.Contains(ChannelNameMatcher.Normalize(f.PhaseAVoltageWave)) &&
+                normalizedAnalogNames.Contains(ChannelNameMatcher.Normalize(f.PhaseBVoltageWave)) &&
+                normalizedAnalogNames.Contains(ChannelNameMatcher.Normalize(f.PhaseCVoltageWave));
         }
 
         private ACFilterSheetSpec? ProcessComtrade(ComtradeInfo comtradeInfo, ACFilterPlotter plotter) {
             try {
                 var retData = new ACFilterSheetSpec();
-                var matchedObjects = from a in comtradeInfo.DData.AsParallel()
-                                     join b in ACFilterData.AsParallel() on a.Name equals b.PhaseASwitchClose
+                var matchedObjects = from a in comtradeInfo.DData
+                                     join b in ACFilterData
+                                     on ChannelNameMatcher.Normalize(a.Name) equals ChannelNameMatcher.Normalize(b.PhaseASwitchClose)
                                      select (a, b);
                 retData.Time = comtradeInfo.dt1;
                 var TimeUnit = comtradeInfo.Samp / 1000;

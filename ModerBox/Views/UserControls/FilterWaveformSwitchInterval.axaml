@@ -12,6 +12,7 @@
 		<vm:FilterWaveformSwitchIntervalViewModel/>
 
 	</Design.DataContext>
+	<ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
 	<StackPanel Margin="20">
 		<TextBlock Margin="0 5" >波形路径</TextBlock>
 		<Grid>
@@ -69,6 +70,7 @@
 		</StackPanel>
 		<TextBlock Margin="5" Text="{Binding ScheduleStatusText}" />
 		<TextBlock Margin="0 10 0 0">实时监视</TextBlock>
+		<CheckBox Margin="5" IsChecked="{Binding AutoStartRealtime}" Content="程序启动后自动启动实时监视（需已配置波形路径和输出路径）" />
 		<StackPanel Orientation="Horizontal" Margin="5" Spacing="10">
 			<StackPanel Width="180">
 				<TextBlock>稳定等待(分钟)</TextBlock>
@@ -81,8 +83,10 @@
 		</StackPanel>
 		<TextBlock Margin="5" Text="{Binding RealtimeStatusText}" />
 		<Button Margin="5" Content="开始" Command="{Binding RunCalculate}" />
+		<TextBlock Margin="5" Text="{Binding RunStatusText}" TextWrapping="Wrap" />
 		<ProgressBar  Margin="0 10" Height="20"
                 Minimum="0" Maximum="{Binding ProgressMax}" Value="{Binding Progress}"
                 ShowProgressText="True"/>
 	</StackPanel>
+	</ScrollViewer>
 </UserControl>

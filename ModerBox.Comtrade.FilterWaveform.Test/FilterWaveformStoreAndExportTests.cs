@@ -30,11 +30,11 @@ public class FilterWaveformStoreAndExportTests
                 imagePath: @"C:\data\test.png");
             await store.CompleteAsync();
 
-            using var db = FilterWaveformResultDbContext.Create(dbPath);
-            Assert.AreEqual(1, db.Results.Count());
-            Assert.AreEqual(1, db.ProcessedFiles.Count());
-            Assert.AreEqual(@"C:\data\test.cfg", db.Results.Single().SourceCfgPath);
-            Assert.AreEqual(ProcessProcessedStatus(), db.ProcessedFiles.Single().Status);
+            using var db = new FilterWaveformDatabase(dbPath);
+            Assert.AreEqual(1, db.GetResults().Count());
+            Assert.AreEqual(1, db.GetProcessedFiles().Count());
+            Assert.AreEqual(@"C:\data\test.cfg", db.GetResults().Single().SourceCfgPath);
+            Assert.AreEqual(ProcessProcessedStatus(), db.GetProcessedFiles().Single().Status);
         }
         finally
         {
@@ -55,8 +55,8 @@ public class FilterWaveformStoreAndExportTests
             await store.EnqueueProcessedAsync(@"C:\data\same.cfg", ProcessedComtradeFileStatus.ProcessedNoResult, "second");
             await store.CompleteAsync();
 
-            using var db = FilterWaveformResultDbContext.Create(dbPath);
-            var processed = db.ProcessedFiles.Single();
+            using var db = new FilterWaveformDatabase(dbPath);
+            var processed = db.GetProcessedFiles().Single();
             Assert.AreEqual(ProcessProcessedNoResultStatus(), processed.Status);
             Assert.AreEqual("second", processed.Note);
         }
@@ -119,10 +119,10 @@ public class FilterWaveformStoreAndExportTests
         var dbPath = Path.Combine(Path.GetTempPath(), $"filterwaveform_query_{Guid.NewGuid():N}.sqlite");
         try
         {
-            using (var db = FilterWaveformResultDbContext.Create(dbPath))
+            using (var db = new FilterWaveformDatabase(dbPath))
             {
-                db.Database.EnsureCreated();
-                db.Results.Add(new FilterWaveformResultEntity
+                db.EnsureCreated();
+                db.AddResult(new FilterWaveformResultEntity
                 {
                     Name = "QuerySwitch",
                     Time = new DateTime(2026, 1, 1, 9, 0, 0),
@@ -141,13 +141,12 @@ public class FilterWaveformStoreAndExportTests
                     PhaseBHasArcReignition = false,
                     PhaseCHasArcReignition = true
                 });
-                db.SaveChanges();
             }
 
-            using var readDb = FilterWaveformResultDbContext.Create(dbPath);
+            using var readDb = new FilterWaveformDatabase(dbPath);
             var writer = new DataWriter();
             writer.WriteACFilterWaveformSwitchIntervalData(
-                readDb.Results.OrderBy(r => r.Time),
+                readDb.GetResultsOrderedByTimeAndName(),
                 "查询导出");
 
             var sheet = writer.Workbook.Worksheet("查询导出");

@@ -10,6 +10,7 @@ namespace ModerBox {
         // AOT 友好的静态视图映射
         private static readonly Dictionary<Type, Func<Control>> ViewMappings = new() {
             { typeof(HomePageViewModel), () => new HomePage() },
+            { typeof(WaveformViewerViewModel), () => new WaveformViewer() },
             { typeof(PeriodicWorkViewModel), () => new PeriodicWork() },
             { typeof(HarmonicCalculateViewModel), () => new HarmonicCalculate() },
             { typeof(FilterWaveformSwitchIntervalViewModel), () => new FilterWaveformSwitchInterval() },
@@ -22,8 +23,16 @@ namespace ModerBox {
             { typeof(SwitchOperationReportViewModel), () => new SwitchOperationReport() },
             { typeof(CableRoutingViewModel), () => new Views.UserControls.CableRouting() },
             { typeof(VideoAnalysisViewModel), () => new Views.UserControls.VideoAnalysis() },
-            { typeof(ThermalLedgerViewModel), () => new ThermalLedger() }
+            { typeof(ThermalLedgerViewModel), () => new ThermalLedger() },
+            { typeof(ContributionCalculationViewModel), () => new Views.UserControls.ContributionCalculation() },
+            { typeof(SettingsPageViewModel), () => new SettingsPage() },
+            { typeof(LauncherViewModel), () => new FeatureLauncher() },
+            { typeof(FeatureHostViewModel), () => new FeatureHost() }
         };
+
+        public static bool HasMapping(Type viewModelType) {
+            return ViewMappings.ContainsKey(viewModelType);
+        }
 
         public Control? Build(object? data) {
             if (data is null)
