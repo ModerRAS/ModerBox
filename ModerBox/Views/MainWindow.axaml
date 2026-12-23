@@ -10,11 +10,15 @@
         x:Class="ModerBox.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Icon="/Assets/avalonia-logo.ico"
+        Width="1600" Height="900" MinWidth="1100" MinHeight="700"
         Title="ModerBox">
 
     <Window.DataTemplates>
         <DataTemplate DataType="{x:Type vm:HomePageViewModel}">
             <views:HomePage/>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:WaveformViewerViewModel}">
+            <views:WaveformViewer/>
         </DataTemplate>
         <DataTemplate DataType="{x:Type vm:HarmonicCalculateViewModel}">
             <views:HarmonicCalculate/>

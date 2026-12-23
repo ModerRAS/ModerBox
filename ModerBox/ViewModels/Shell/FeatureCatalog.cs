@@ -19,6 +19,11 @@ namespace ModerBox.ViewModels {
                     "读取分合闸检测得到的 SQLite，导出操作报表",
                     "Save",
                     FeatureGroup.FilterSwitch),
+                Entry<WaveformViewerViewModel>(
+                    "波形查看",
+                    "打开 COMTRADE 录波，查看模拟量与状态量波形，支持游标、缩放、页面及通道设置",
+                    "Audio",
+                    FeatureGroup.Scattered),
                 Entry<HarmonicCalculateViewModel>(
                     "谐波计算",
                     "批量计算 COMTRADE 模拟量通道的谐波并导出",

@@ -10,6 +10,7 @@ namespace ModerBox {
         // AOT 友好的静态视图映射
         private static readonly Dictionary<Type, Func<Control>> ViewMappings = new() {
             { typeof(HomePageViewModel), () => new HomePage() },
+            { typeof(WaveformViewerViewModel), () => new WaveformViewer() },
             { typeof(PeriodicWorkViewModel), () => new PeriodicWork() },
             { typeof(HarmonicCalculateViewModel), () => new HarmonicCalculate() },
             { typeof(FilterWaveformSwitchIntervalViewModel), () => new FilterWaveformSwitchInterval() },
