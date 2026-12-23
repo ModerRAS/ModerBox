@@ -44,7 +44,7 @@ public static class RoutingConverterTools
 {
     [McpServerTool, Description("巡检路线转换阶段一：从巡检计划 ZIP 生成 route.xml（并在同目录创建 DCIM 目录与 “原名 - Original.zip” 备份）。返回结构化结果、日志与可读错误，不抛业务异常。")]
     public static GenerateRouteXmlToolResult GenerateRouteXml(
-        [Description("巡检计划 ZIP 的完整路径；ZIP 顶层应包含一个 .xls 工作簿。")] string zipPath)
+        [Description("巡检计划 ZIP 的完整路径；ZIP 内应包含一个 .xls 工作簿（可在任意层级）。")] string zipPath)
     {
         try
         {
@@ -74,7 +74,7 @@ public static class RoutingConverterTools
 
     [McpServerTool, Description("巡检路线转换阶段二：根据巡检目录中的 route.xml 与原始计划 ZIP 生成热像 .dat、回填 XLS、打包结果 ZIP（含 DCIM 附件）。真实 .dat 需要已授权 FLIR SDK 与随构建部署的 flir-bridge；读取失败逐图警告并继续。返回结构化结果、日志与可读错误。")]
     public static GenerateDatFilesToolResult GenerateDatFiles(
-        [Description("巡检目录路径；顶层需包含 route.xml 以及文件名包含 Original 的原始计划 ZIP。")] string directoryPath)
+        [Description("巡检目录路径；顶层需包含 route.xml，以及完整路径含 original 且扩展名为 .zip 的原始计划 ZIP（目录路径本身含 original 也可匹配）。")] string directoryPath)
     {
         try
         {

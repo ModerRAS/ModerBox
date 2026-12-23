@@ -52,7 +52,7 @@ public sealed class RouteGenerationResult
     /// <summary>成功创建备份时的备份 ZIP 绝对路径；备份失败或未到该步骤时为 null。</summary>
     public string? BackupZipPath { get; internal set; }
 
-    /// <summary>ZIP 中作为数据源的内嵌 XLS 条目的文件名（顶层文件名）。</summary>
+    /// <summary>ZIP 中作为数据源的内嵌 XLS 条目的叶子文件名（entry.Name，不含 ZIP 内目录；条目可在任意层级）。</summary>
     public string? SourceXlsEntryName { get; internal set; }
 
     /// <summary>本次操作的日志（含 Info / Warning / Error），按时间顺序。</summary>
@@ -105,7 +105,7 @@ public sealed class DatGenerationResult
     /// <summary>实际选用的 route.xml 绝对路径。</summary>
     public string? RouteXmlPath { get; internal set; }
 
-    /// <summary>实际选用的原始计划 ZIP 绝对路径（文件名包含 original）。</summary>
+    /// <summary>实际选用的原始计划 ZIP 绝对路径（完整路径小写含 original，且扩展名为 .zip）。</summary>
     public string? OriginalZipPath { get; internal set; }
 
     /// <summary>本次成功生成的 .dat 列表，按生成顺序。</summary>

@@ -22,7 +22,7 @@
                 <StackPanel Spacing="8">
                     <TextBlock Text="阶段一：生成 route.xml" FontWeight="SemiBold" FontSize="16"/>
                     <TextBlock TextWrapping="Wrap"
-                               Text="选择巡检计划 ZIP（顶层需包含 .xls 工作簿）。将在 ZIP 同目录生成 route.xml、备份 “原名 - Original.zip” 并准备 DCIM 目录。"/>
+                               Text="选择巡检计划 ZIP（ZIP 内需包含 .xls 工作簿，可在任意目录）。将在 ZIP 同目录生成 route.xml、备份 “原名 - Original.zip” 并准备 DCIM 目录。"/>
                     <TextBox Text="{Binding PlanZipPath}" Watermark="选择或粘贴巡检计划 ZIP 路径（.zip）"/>
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button Content="选择 ZIP…" Command="{Binding SelectPlanZipCommand}"/>
@@ -36,7 +36,7 @@
                 <StackPanel Spacing="8">
                     <TextBlock Text="阶段二：生成 .DAT 文件（回填并打包）" FontWeight="SemiBold" FontSize="16"/>
                     <TextBlock TextWrapping="Wrap"
-                               Text="选择巡检目录（顶层需有 route.xml 与文件名包含 Original 的原始计划 ZIP）。将生成 .dat、回填工作簿，并输出 “工作簿名.zip” 结果包（含附件）。"/>
+                               Text="选择巡检目录（顶层需有 route.xml，以及完整路径含 original 且扩展名为 .zip 的原始计划 ZIP）。将生成 .dat、回填工作簿，并输出 “工作簿名.zip” 结果包（含附件）。"/>
                     <TextBox Text="{Binding WorkingDirectoryPath}" Watermark="选择或粘贴巡检目录路径"/>
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button Content="选择巡检目录…" Command="{Binding SelectWorkingDirectoryCommand}"/>
