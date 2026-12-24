@@ -72,7 +72,7 @@ FLIR0023 的整幅最高温是 14.92°C（在右侧未限定区域），按旧�
 
 代表性语料扫描：从 143 个含 FLIR 文件的资料目录各取第一张（共 143 张，全部 FLIR T660），`Load` + `ResolveReading` 成功 143/143、0 错误；来源为 `AreaMaximum` 123、`Spot` 17、`ImageMaximum` 3，其中 121 张单 Area、1 张 2 区域、1 张 3 区域、3 张无 0x21 记录。未对 6540 张全量文件逐张完成解码（OneDrive I/O 过慢），其余样张的兼容性需后续在本地缓存盘上复核。
 
-`ModerBox.Flir.Test` 合并时为 16 项 MSTest（PNG 五种行过滤、TIFF/裸值、APP1 多段拼接、CameraInfo 数值、旧布局 Spot/Area、T660 紧凑 Spot/Area、T660 详细多区域、无效区域回退、坐标缩放兜底、raw2temp 回归）；RoutingConverter 合并后补充原始 FFF/序列号/EXIF 回归，现为 17 项。测试夹具为合成图片；T660 紧凑/详细记录模板按真实元数据字节构造，不携带第三方图片本体。
+`ModerBox.Flir.Test` 含 17 项 MSTest：PNG 五种行过滤、TIFF/裸值、APP1 多段拼接、CameraInfo 数值与序列号、旧布局 Spot/Area、T660 紧凑 Spot/Area、T660 详细多区域、无效区域回退、坐标缩放兜底、raw2temp 回归、原始 FFF 暴露与 EXIF 拍摄时间。测试夹具为合成图片；T660 紧凑/详细记录模板按真实元数据字节构造，不携带第三方图片本体。
 
 ## 已知限制
 
@@ -82,8 +82,7 @@ FLIR0023 的整幅最高温是 14.92°C（在右侧未限定区域），按旧�
 - `ImageMaximum` 是无测量信息时的兜底，不等同于相机屏显；无屏显的光学照片（例如本语料中的 FLIR12250）仍会返回该兜底值，批量使用时请检查 `source` 或改用 `TryReadTemperature` 后按业务决定是否接受 `ImageMaximum`。
 - 没有 FLIR JPEG 写入/元数据编辑功能。
 
-## 只读接口补充与复用（2026-12-24）
+## 与 RoutingConverter 集成
 
-- 上述 17 项由 Lead 在 RoutingConverter 合并上游后补充 1 项；同机另用一张公开真实辐射 JPEG 验证 `RawFffData`、`SerialNumber`、`DateTaken`，未提交样例或 SDK DLL。真实样例验证不表示新增元数据字段已在所有相机型号/固件上验证。
-- `ModerBox.RoutingConverter` 引用本库实现 `FlirManagedThermalImageReader`（`RawValues` → `FlirRadiometricModel.TryConvert` 得摄氏度数组）；其默认服务原生 SDK 优先，仅原生不可用/失败时回退本库。上游 `raw2temp` 与原生 SDK 内部测温不是逐位等价实现；Fusion 可见光输出不在本库只读范围。
-- 评估、原始负载边界与测试证据见仓库 `Docs/cleanroom/65_upstream_flir_reuse.md`。
+- `ModerBox.RoutingConverter` 引用本库实现 `FlirManagedThermalImageReader`：用 `RawValues` 和 `FlirRadiometricModel.TryConvert` 生成摄氏度矩阵。服务默认优先使用原生 SDK 桥，原生不可用或失败时才回退到本库。
+- 原生 SDK 与上游 `raw2temp` 的温度结果不保证逐位一致；大端源 FFF 的原始负载可归一化为 SDK `GetData()` 风格，小端源原样返回重建 FFF。Fusion 可见光图不在只读库提取范围。
