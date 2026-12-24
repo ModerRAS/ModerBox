@@ -291,7 +291,7 @@ dotnet publish ModerBox.Cli.csproj -c Release -r win-x64 --self-contained true -
 
 # Linux/macOS
 dotnet publish ModerBox.Cli.csproj -c Release -r linux-x64 --self-contained true
-dotnet publish ModerBox.Cli.csproj -c Release -r osx-x64 --self-contained true
+dotnet publish ModerBox.Cli.csproj -c Release -r osx-arm64 --self-contained true
 ```
 
 ## 项目结构
