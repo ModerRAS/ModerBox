@@ -18,12 +18,12 @@ public sealed partial class RoutingConverterService
     private readonly IThermalImageReader? _thermalImageReader;
     private readonly Func<DateTime>? _clock;
 
-    /// <summary>创建使用默认 FLIR 桥读取器（FlirBridgeThermalImageReader）和系统本地时钟的服务。</summary>
+    /// <summary>创建使用默认 FLIR 读取器（FlirBridgeManagedFallbackThermalImageReader：原生 SDK 桥优先、纯托管回退）和系统本地时钟的服务。</summary>
     public RoutingConverterService()
     {
     }
 
-    /// <summary>创建带默认注入的服务。thermalImageReader 为 null 表示使用 FlirBridgeThermalImageReader；clock 为 null 表示 DateTime.Now。</summary>
+    /// <summary>创建带默认注入的服务。thermalImageReader 为 null 表示使用 FlirBridgeManagedFallbackThermalImageReader；clock 为 null 表示 DateTime.Now。</summary>
     public RoutingConverterService(IThermalImageReader? thermalImageReader, Func<DateTime>? clock = null)
     {
         _thermalImageReader = thermalImageReader;
@@ -39,11 +39,11 @@ public sealed partial class RoutingConverterService
 
     /// <summary>
     /// 阶段二：生成 .dat、回填工作簿并打包结果 ZIP。directoryPath 为巡检目录。
-    /// thermalImageReader 非 null 时优先于构造函数注入的读取器；两者都为 null 时使用 FlirBridgeThermalImageReader。
+    /// thermalImageReader 非 null 时优先于构造函数注入的读取器；两者都为 null 时使用 FlirBridgeManagedFallbackThermalImageReader。
     /// 不会抛出业务异常；任何失败都返回 Success=false 的结果。
     /// </summary>
     public DatGenerationResult GenerateDatFiles(string directoryPath, IThermalImageReader? thermalImageReader = null)
-        => GenerateDatFilesCore(directoryPath, thermalImageReader ?? _thermalImageReader ?? new FlirBridgeThermalImageReader(), _clock ?? (() => DateTime.Now));
+        => GenerateDatFilesCore(directoryPath, thermalImageReader ?? _thermalImageReader ?? new FlirBridgeManagedFallbackThermalImageReader(), _clock ?? (() => DateTime.Now));
 
     // ------------------------------------------------------------------ 阶段一
 

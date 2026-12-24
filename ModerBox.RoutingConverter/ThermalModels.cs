@@ -4,7 +4,7 @@ namespace ModerBox.RoutingConverter;
 
 /// <summary>
 /// 一幅已读取热像图的纯数据快照，是 .dat 合成的唯一热像输入。
-/// 可以直接构造（合成快照）用于测试，也可以由 <see cref="FlirBridgeThermalImageReader"/> 从 FLIR SDK 读出。
+/// 可以直接构造（合成快照）用于测试，也可以由 <see cref="FlirBridgeThermalImageReader"/> 从 FLIR SDK 读出，或由纯托管 <see cref="FlirManagedThermalImageReader"/> 读出。
 /// Temperatures 为已转换为 float32 的摄氏度温度，行优先（row-major），长度必须等于 Width*Height。
 /// </summary>
 public sealed class ThermalImageSnapshot
@@ -51,7 +51,7 @@ public sealed class ThermalImageSnapshot
     /// <summary>Fusion.VisualImage 已按 JPEG 质量 95 编码后的字节；null 或空表示无融合可见光图（长度字段 0）。</summary>
     public byte[]? VisualJpeg { get; set; }
 
-    /// <summary>FLIR 原始数据 GetData() 返回的完整字节（非 null；可为空数组）。</summary>
+    /// <summary>FLIR 原始负载（非 null）：原生桥为 SDK GetData() 返回的完整字节；纯托管回退为大端重建 FFF 的 SDK 风格归一化字节（小端源以及无法确认布局时原样返回）。</summary>
     public byte[] RawData { get; set; } = Array.Empty<byte>();
 }
 
@@ -62,7 +62,7 @@ public interface IThermalImageReader
     ThermalImageSnapshot Read(string thermalImagePath);
 }
 
-/// <summary>热像图无法读取（无 SDK、SDK 位数不匹配、进程桥失败、文件损坏或格式不支持）时抛出的异常。</summary>
+/// <summary>热像图无法读取（无 SDK、SDK 位数不匹配、进程桥失败、托管解码/换算失败、文件损坏或格式不支持）时抛出的异常。</summary>
 public class ThermalImageReadException : Exception
 {
     public ThermalImageReadException(string message) : base(message) { }

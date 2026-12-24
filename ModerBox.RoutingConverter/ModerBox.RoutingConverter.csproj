@@ -16,4 +16,8 @@
     <PackageReference Include="NPOI" Version="2.7.2" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\ModerBox.Flir\ModerBox.Flir.csproj" />
+  </ItemGroup>
+
 </Project>
