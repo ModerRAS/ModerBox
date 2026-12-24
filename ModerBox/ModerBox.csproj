@@ -61,8 +61,8 @@
     <ProjectReference Include="..\ModerBox.ContributionCalculation\ModerBox.ContributionCalculation.csproj" />
     <ProjectReference Include="..\ModerBox.RoutingConverter\ModerBox.RoutingConverter.csproj" />
     <!-- Build-order dependency only: the net48/x86 bridge is copied into flir-bridge/ by the target below, never referenced by the net10 app. -->
-    <!-- Normal builds order the bridge here. RID publish builds it separately below so the net48/x86 project never inherits the host RID. -->
-    <ProjectReference Include="..\ModerBox.RoutingConverter.FlirBridge\ModerBox.RoutingConverter.FlirBridge.csproj" ReferenceOutputAssembly="false" Private="false" SkipGetTargetFrameworkProperties="true" Condition="'$(RuntimeIdentifier)' == ''" />
+    <!-- Windows builds order the bridge here. RID publish builds it separately below so the net48/x86 project never inherits the host RID; non-Windows hosts use the managed fallback. -->
+    <ProjectReference Include="..\ModerBox.RoutingConverter.FlirBridge\ModerBox.RoutingConverter.FlirBridge.csproj" ReferenceOutputAssembly="false" Private="false" SkipGetTargetFrameworkProperties="true" Condition="'$(RuntimeIdentifier)' == '' and '$(OS)' == 'Windows_NT'" />
     <ProjectReference Include="..\ModerBox.Comtrade.WaveformViewer\ModerBox.Comtrade.WaveformViewer.csproj" />
     <ProjectReference Include="..\ModerBox.Thermal\ModerBox.Thermal.csproj" />
 
@@ -85,12 +85,12 @@
   <PropertyGroup>
     <FlirBridgeBuildDirectory>$(MSBuildProjectDirectory)\..\ModerBox.RoutingConverter.FlirBridge\bin\$(Configuration)\</FlirBridgeBuildDirectory>
   </PropertyGroup>
-  <Target Name="BuildFlirBridgeForPublish" BeforeTargets="CopyFlirBridgeToOutput" Condition="'$(DesignTimeBuild)' != 'true' and '$(RuntimeIdentifier)' != ''">
+  <Target Name="BuildFlirBridgeForPublish" BeforeTargets="CopyFlirBridgeToOutput" Condition="'$(DesignTimeBuild)' != 'true' and '$(RuntimeIdentifier)' != '' and '$(OS)' == 'Windows_NT'">
     <!-- Restore and Build must be separate evaluations so the generated net48 package props exist before compilation on clean agents. -->
     <MSBuild Projects="$(MSBuildProjectDirectory)\..\ModerBox.RoutingConverter.FlirBridge\ModerBox.RoutingConverter.FlirBridge.csproj" Targets="Restore" Properties="Configuration=$(Configuration)" RemoveProperties="RuntimeIdentifier;RuntimeIdentifiers;SelfContained;PublishAot;PublishReadyToRun;PublishSingleFile;PublishTrimmed;PublishProfile;Platform;PlatformTarget;OutputPath;OutDir;PublishDir;TargetFramework;TargetFrameworks" />
     <MSBuild Projects="$(MSBuildProjectDirectory)\..\ModerBox.RoutingConverter.FlirBridge\ModerBox.RoutingConverter.FlirBridge.csproj" Targets="Build" Properties="Configuration=$(Configuration)" RemoveProperties="RuntimeIdentifier;RuntimeIdentifiers;SelfContained;PublishAot;PublishReadyToRun;PublishSingleFile;PublishTrimmed;PublishProfile;Platform;PlatformTarget;OutputPath;OutDir;PublishDir;TargetFramework;TargetFrameworks" />
   </Target>
-  <Target Name="CopyFlirBridgeToOutput" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
+  <Target Name="CopyFlirBridgeToOutput" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true' and '$(OS)' == 'Windows_NT'">
     <Error Condition="!Exists('$(FlirBridgeBuildDirectory)ModerBox.RoutingConverter.FlirBridge.exe')" Text="FLIR bridge executable was not built: $(FlirBridgeBuildDirectory)ModerBox.RoutingConverter.FlirBridge.exe" />
     <ItemGroup>
       <FlirBridgeOutputFiles Include="$(FlirBridgeBuildDirectory)**\*.*" />
@@ -98,7 +98,7 @@
     <Copy SourceFiles="@(FlirBridgeOutputFiles)" DestinationFiles="@(FlirBridgeOutputFiles->'$(OutDir)flir-bridge\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>
   <!-- dotnet publish -o and Native AOT collect files under PublishDir, outside OutDir's flir-bridge copy above. -->
-  <Target Name="CopyFlirBridgeToPublish" AfterTargets="Publish" Condition="'$(DesignTimeBuild)' != 'true'">
+  <Target Name="CopyFlirBridgeToPublish" AfterTargets="Publish" Condition="'$(DesignTimeBuild)' != 'true' and '$(OS)' == 'Windows_NT'">
     <Error Condition="!Exists('$(FlirBridgeBuildDirectory)ModerBox.RoutingConverter.FlirBridge.exe')" Text="FLIR bridge executable was not built: $(FlirBridgeBuildDirectory)ModerBox.RoutingConverter.FlirBridge.exe" />
     <ItemGroup>
       <FlirBridgePublishFiles Include="$(FlirBridgeBuildDirectory)**\*.*" />
