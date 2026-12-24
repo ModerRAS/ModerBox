@@ -191,9 +191,32 @@ public sealed class FlirThermalImageTests {
         var image = FlirThermalImage.Load(path);
 
         CollectionAssert.AreEqual(Values4x2, image.RawValues);
+        Assert.IsNotEmpty(image.RawFffData);
+        Assert.AreEqual((byte)'F', image.RawFffData[0]);
+        Assert.AreEqual((byte)0, image.RawFffData[3]);
+        Assert.IsNull(image.DateTaken);
+        Assert.AreEqual(string.Empty, image.CameraInfo.SerialNumber);
         var reading = image.ResolveReading();
         Assert.AreEqual(FlirTemperatureSource.Spot, reading.Source);
         Assert.AreEqual(Expected(18000, image.CameraInfo), reading.TemperatureCelsius, 1e-9);
+    }
+
+    [TestMethod]
+    public void Load_ExifDateTakenAndCameraSerial_AreExposedAsUnspecifiedMetadata() {
+        using var temp = new TempDirectory();
+        var camera = FlirSyntheticBuilder.BuildCameraInfo("FLIR SC660", "404003980");
+        var jpeg = FlirSyntheticBuilder.BuildJpeg(FlirSyntheticBuilder.BuildRawDataPng(Values4x2, 4, 2),
+            cameraInfo: camera, exifDateTaken: "2013:05:09 20:22:23");
+        var path = WriteJpeg(temp, jpeg);
+
+        var image = FlirThermalImage.Load(path);
+
+        Assert.AreEqual("FLIR SC660", image.CameraInfo.CameraModel);
+        Assert.AreEqual("404003980", image.CameraInfo.SerialNumber);
+        Assert.AreEqual(new DateTime(2013, 5, 9, 20, 22, 23), image.DateTaken);
+        Assert.AreEqual(DateTimeKind.Unspecified, image.DateTaken!.Value.Kind);
+        CollectionAssert.AreEqual(Values4x2, image.RawValues);
+        Assert.IsTrue(image.RawFffData.Length > 0 && image.RawFffData[0] == (byte)'F');
     }
 
     [TestMethod]

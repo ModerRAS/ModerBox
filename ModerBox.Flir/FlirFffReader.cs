@@ -10,6 +10,10 @@ internal sealed class FlirRecord {
 internal sealed class FlirFrame {
     public bool LittleEndian { get; init; }
     public List<FlirRecord> Records { get; init; } = [];
+    /// <summary>去掉 JPEG APP1 封装后拼接的原始 FFF 字节（保持文件自身字节序，不含 8 字节 FLIR 段头）。</summary>
+    public byte[] RawFffBytes { get; set; } = [];
+    /// <summary>图像 EXIF 中的拍摄时间；缺失或无法解析时为 null。</summary>
+    public DateTime? DateTaken { get; set; }
 }
 
 /// <summary>
@@ -56,7 +60,11 @@ internal static class FlirFffReader {
         }
 
         if (fff.Length < 0x40) return null;
-        return ParseFff(fff.ToArray());
+        var rawFff = fff.ToArray();
+        var frame = ParseFff(rawFff);
+        frame.RawFffBytes = rawFff;
+        frame.DateTaken = FlirJpegMetadata.TryReadDateTaken(jpegBytes);
+        return frame;
     }
 
     public static FlirFrame ParseFff(byte[] fff) {
@@ -93,6 +101,6 @@ internal static class FlirFffReader {
             records.Add(new FlirRecord { Type = type, Data = data });
         }
 
-        return new FlirFrame { LittleEndian = little, Records = records };
+        return new FlirFrame { LittleEndian = little, Records = records, RawFffBytes = fff };
     }
 }
