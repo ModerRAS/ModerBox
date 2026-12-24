@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <AcceptNPOIOSMFLicense>true</AcceptNPOIOSMFLicense>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="MSTest.TestAdapter" Version="3.9.3" />
+    <PackageReference Include="MSTest.TestFramework" Version="3.9.3" />
+    <PackageReference Include="NPOI" Version="2.7.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ModerBox.RoutingConverter\ModerBox.RoutingConverter.csproj" />
+    <ProjectReference Include="..\ModerBox.Flir\ModerBox.Flir.csproj" />
+    <!-- Build-order dependency only: the net48/x86 bridge is copied into flir-bridge/ by the target below, never referenced by this net10 test assembly. -->
+    <ProjectReference Include="..\ModerBox.RoutingConverter.FlirBridge\ModerBox.RoutingConverter.FlirBridge.csproj" ReferenceOutputAssembly="false" Private="false" SkipGetTargetFrameworkProperties="true" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <FlirBridgeBuildDirectory>$(MSBuildProjectDirectory)\..\ModerBox.RoutingConverter.FlirBridge\bin\$(Configuration)\</FlirBridgeBuildDirectory>
+  </PropertyGroup>
+  <Target Name="CopyFlirBridgeToTestOutput" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Error Condition="!Exists('$(FlirBridgeBuildDirectory)ModerBox.RoutingConverter.FlirBridge.exe')" Text="FLIR bridge executable was not built: $(FlirBridgeBuildDirectory)ModerBox.RoutingConverter.FlirBridge.exe" />
+    <ItemGroup>
+      <FlirBridgeOutputFiles Include="$(FlirBridgeBuildDirectory)**\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(FlirBridgeOutputFiles)" DestinationFiles="@(FlirBridgeOutputFiles->'$(OutDir)flir-bridge\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

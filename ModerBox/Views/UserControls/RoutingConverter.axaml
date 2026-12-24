@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:ModerBox.ViewModels"
+             mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="900"
+             x:DataType="vm:RoutingConverterViewModel"
+             x:Class="ModerBox.Views.UserControls.RoutingConverter">
+
+    <Design.DataContext>
+        <vm:RoutingConverterViewModel/>
+    </Design.DataContext>
+
+    <ScrollViewer>
+        <StackPanel Margin="20" Spacing="12">
+            <TextBlock Text="巡检路线转换" FontWeight="Bold" FontSize="20"/>
+            <TextBlock TextWrapping="Wrap"
+                       Text="两阶段本地文件转换：阶段一把巡检计划 ZIP 中的 XLS 转换为 route.xml；阶段二依据回填后的 route.xml 将热像图转换为 .dat、回填工作簿并打包结果 ZIP。全部在本机执行，不访问网络。"/>
+
+            <!-- 阶段一 -->
+            <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="12">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="阶段一：生成 route.xml" FontWeight="SemiBold" FontSize="16"/>
+                    <TextBlock TextWrapping="Wrap"
+                               Text="选择巡检计划 ZIP（ZIP 内需包含 .xls 工作簿，可在任意目录）。将在 ZIP 同目录生成 route.xml、备份 “原名 - Original.zip” 并准备 DCIM 目录。"/>
+                    <TextBox Text="{Binding PlanZipPath}" Watermark="选择或粘贴巡检计划 ZIP 路径（.zip）"/>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="选择 ZIP…" Command="{Binding SelectPlanZipCommand}"/>
+                        <Button Content="生成 route.xml" Command="{Binding GenerateRouteXmlCommand}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- 阶段二 -->
+            <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="12">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="阶段二：生成 .DAT 文件（回填并打包）" FontWeight="SemiBold" FontSize="16"/>
+                    <TextBlock TextWrapping="Wrap"
+                               Text="选择巡检目录（顶层需有 route.xml，以及完整路径含 original 且扩展名为 .zip 的原始计划 ZIP）。将生成 .dat、回填工作簿，并输出 “工作簿名.zip” 结果包（含附件）。"/>
+                    <TextBox Text="{Binding WorkingDirectoryPath}" Watermark="选择或粘贴巡检目录路径"/>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="选择巡检目录…" Command="{Binding SelectWorkingDirectoryCommand}"/>
+                        <Button Content="生成 .dat 并打包" Command="{Binding GenerateDatFilesCommand}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- 进度与状态 -->
+            <ProgressBar Minimum="0" Maximum="{Binding ProgressMaximum}" Value="{Binding Progress}"
+                         IsIndeterminate="{Binding IsProgressIndeterminate}" IsVisible="{Binding IsBusy}" Height="6"/>
+            <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+
+            <!-- 消息列表 -->
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="消息" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"/>
+                <Button Grid.Column="1" Content="清空消息" Command="{Binding ClearMessagesCommand}" Padding="8,4"/>
+            </Grid>
+            <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="4">
+                <ListBox ItemsSource="{Binding Messages}" Height="240" Background="Transparent">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:RoutingMessageItem">
+                            <TextBlock Text="{Binding DisplayText}" TextWrapping="Wrap"/>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

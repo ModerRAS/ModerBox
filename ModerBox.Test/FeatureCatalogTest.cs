@@ -24,12 +24,13 @@ namespace ModerBox.Test {
                     "电缆走向绘制",
                     "视频分析",
                     "工作票贡献度计算",
-                    "红外测温台账"
+                    "红外测温台账",
+                    "巡检路线转换"
                 },
                 features.Select(feature => feature.Title).ToArray());
             CollectionAssert.AreEqual(
                 Enumerable.Repeat(FeatureGroup.FilterSwitch, 3)
-                    .Concat(Enumerable.Repeat(FeatureGroup.Scattered, 12))
+                    .Concat(Enumerable.Repeat(FeatureGroup.Scattered, 13))
                     .ToArray(),
                 features.Select(feature => feature.Group).ToArray());
             var invalidIcons = features
@@ -65,7 +66,7 @@ namespace ModerBox.Test {
             Assert.IsTrue(Enum.TryParse<Symbol>(viewModel.NavigationItems[3].Icon, out _));
             var launcher = (LauncherViewModel)viewModel.CurrentContent;
             Assert.IsTrue(launcher.IsHome);
-            Assert.AreEqual(15, launcher.Sections.Sum(section => section.Cards.Count));
+            Assert.AreEqual(16, launcher.Sections.Sum(section => section.Cards.Count));
         }
 
         [TestMethod]

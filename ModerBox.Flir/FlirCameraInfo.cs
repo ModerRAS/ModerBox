@@ -25,6 +25,8 @@ public sealed class FlirCameraInfo {
     public double CameraTemperatureRangeMax { get; init; }
     public double CameraTemperatureRangeMin { get; init; }
     public string CameraModel { get; init; } = string.Empty;
+    /// <summary>相机序列号（CameraInfo 偏移 0x104 的 ASCII 字段；缺失或未填时为空字符串）。</summary>
+    public string SerialNumber { get; init; } = string.Empty;
     public int RawValueRangeMin { get; init; }
     public int RawValueRangeMax { get; init; }
 
@@ -61,6 +63,7 @@ public sealed class FlirCameraInfo {
             CameraTemperatureRangeMax = F(0x90),
             CameraTemperatureRangeMin = F(0x94),
             CameraModel = FlirBinary.ReadAscii(data, 0xD4, 32),
+            SerialNumber = FlirBinary.ReadAscii(data, 0x104, 16),
             PlanckO = planckO,
             PlanckR2 = F(0x30C),
             RawValueRangeMin = data.Length >= 0x314 ? (int)U16(0x310) : 0,

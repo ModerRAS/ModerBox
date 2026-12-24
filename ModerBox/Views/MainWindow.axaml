@@ -62,6 +62,9 @@
         <DataTemplate DataType="{x:Type vm:SettingsPageViewModel}">
             <views:SettingsPage/>
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:RoutingConverterViewModel}">
+            <views:RoutingConverter/>
+        </DataTemplate>
     </Window.DataTemplates>
 
     <Design.DataContext>

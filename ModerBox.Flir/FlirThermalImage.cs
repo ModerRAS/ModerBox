@@ -18,13 +18,19 @@ public sealed class FlirThermalImage {
     public IReadOnlyList<FlirMeasurement> Measurements { get; }
     public int? EmbeddedWidth { get; }
     public int? EmbeddedHeight { get; }
+    /// <summary>从 JPEG APP1 的 FLIR 段拼接出的原始 FFF 字节（保持源文件字节序与段头剥离后的原样内容）。</summary>
+    public byte[] RawFffData { get; }
+    /// <summary>图像 EXIF 记录的拍摄时间；缺失或格式不支持时为 null。</summary>
+    public DateTime? DateTaken { get; }
 
     private readonly FlirRadiometricModel? _model;
 
     private FlirThermalImage(int width, int height, ushort[] rawValues, FlirCameraInfo cameraInfo,
-        IReadOnlyList<FlirMeasurement> measurements, int? embeddedWidth, int? embeddedHeight) {
+        IReadOnlyList<FlirMeasurement> measurements, int? embeddedWidth, int? embeddedHeight,
+        byte[] rawFffData, DateTime? dateTaken) {
         Width = width; Height = height; RawValues = rawValues; CameraInfo = cameraInfo;
         Measurements = measurements; EmbeddedWidth = embeddedWidth; EmbeddedHeight = embeddedHeight;
+        RawFffData = rawFffData; DateTaken = dateTaken;
         _model = FlirRadiometricModel.TryCreate(cameraInfo);
     }
 
@@ -53,7 +59,8 @@ public sealed class FlirThermalImage {
             if (w > 0 && h > 0) { embeddedWidth = w; embeddedHeight = h; }
         }
 
-        return new FlirThermalImage(width, height, rawValues, cameraInfo, measurements, embeddedWidth, embeddedHeight);
+        return new FlirThermalImage(width, height, rawValues, cameraInfo, measurements, embeddedWidth, embeddedHeight,
+            frame.RawFffBytes, frame.DateTaken);
     }
 
     /// <summary>读取任意图片；失败不抛出，而是返回带 ErrorMessage 的 FLIR 读数。</summary>

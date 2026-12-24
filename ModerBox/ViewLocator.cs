@@ -24,6 +24,7 @@ namespace ModerBox {
             { typeof(CableRoutingViewModel), () => new Views.UserControls.CableRouting() },
             { typeof(VideoAnalysisViewModel), () => new Views.UserControls.VideoAnalysis() },
             { typeof(ThermalLedgerViewModel), () => new ThermalLedger() },
+            { typeof(RoutingConverterViewModel), () => new Views.UserControls.RoutingConverter() },
             { typeof(ContributionCalculationViewModel), () => new Views.UserControls.ContributionCalculation() },
             { typeof(SettingsPageViewModel), () => new SettingsPage() },
             { typeof(LauncherViewModel), () => new FeatureLauncher() },

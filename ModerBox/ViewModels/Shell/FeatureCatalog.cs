@@ -78,6 +78,11 @@ namespace ModerBox.ViewModels {
                     "红外测温台账",
                     "读取 FLIR 元数据测温并按 PMS 台账批量转换、合并、修补、重算与比对",
                     "Document",
+                    FeatureGroup.Scattered),
+                Entry<RoutingConverterViewModel>(
+                    "巡检路线转换",
+                    "从巡检计划包生成路线 XML，将回写热像图转换为 .dat 并回填工作簿、打包结果",
+                    "Document",
                     FeatureGroup.Scattered)
             };
         }

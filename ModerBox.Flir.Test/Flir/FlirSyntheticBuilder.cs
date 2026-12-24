@@ -11,7 +11,7 @@ namespace ModerBox.Flir.Test;
 /// 这样测试不依赖第三方图片的版权。
 /// </summary>
 internal static class FlirSyntheticBuilder {
-    public static byte[] BuildCameraInfo(string model = "TESTCAM") {
+    public static byte[] BuildCameraInfo(string model = "TESTCAM", string? serialNumber = null) {
         var data = new byte[0x340];
         data[0] = 0x02; data[1] = 0x00; // little-endian marker 0x0002 (父 FFF 是大端，所以需切换)
 
@@ -21,6 +21,7 @@ internal static class FlirSyntheticBuilder {
         F(0x70, 0.006569f); F(0x74, 0.01262f); F(0x78, -0.002276f); F(0x7C, -0.00667f); F(0x80, 1.9f);
         F(0x90, 393.15f); F(0x94, 233.15f);
         Encoding.ASCII.GetBytes(model).CopyTo(data.AsSpan(0xD4));
+        if (serialNumber is not null) Encoding.ASCII.GetBytes(serialNumber).CopyTo(data.AsSpan(0x104));
         BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(0x308), -1143);
         F(0x30C, 0.012332781f);
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(0x310), 2748);
@@ -29,7 +30,7 @@ internal static class FlirSyntheticBuilder {
     }
 
     public static byte[] BuildJpeg(byte[] rawData, byte[]? measurementInfo = null, int? embeddedWidth = null,
-        int? embeddedHeight = null, int chunkSize = 0, byte[]? cameraInfo = null) {
+        int? embeddedHeight = null, int chunkSize = 0, byte[]? cameraInfo = null, string? exifDateTaken = null) {
         var records = new List<(ushort Type, byte[] Data)> {
             (0x20, cameraInfo ?? BuildCameraInfo()),
             (0x01, rawData),
@@ -42,6 +43,14 @@ internal static class FlirSyntheticBuilder {
 
         using var jpeg = new MemoryStream();
         jpeg.Write([0xFF, 0xD8]);
+        if (exifDateTaken is not null) {
+            var tiff = BuildExifDateTimeTiff(exifDateTaken);
+            jpeg.WriteByte(0xFF); jpeg.WriteByte(0xE1);
+            var payloadLength = 6 + tiff.Length;
+            jpeg.WriteByte((byte)((payloadLength + 2) >> 8)); jpeg.WriteByte((byte)(payloadLength + 2));
+            jpeg.Write("Exif\0\0"u8);
+            jpeg.Write(tiff);
+        }
         for (var offset = 0; offset < fff.Length; offset += chunkSize) {
             var count = Math.Min(chunkSize, fff.Length - offset);
             var payloadLength = 8 + count;
@@ -53,6 +62,21 @@ internal static class FlirSyntheticBuilder {
         }
         jpeg.Write([0xFF, 0xD9]);
         return jpeg.ToArray();
+    }
+
+    private static byte[] BuildExifDateTimeTiff(string text) {
+        var ascii = Encoding.ASCII.GetBytes(text + "\0");
+        var tiff = new byte[26 + ascii.Length];
+        tiff[0] = (byte)'M'; tiff[1] = (byte)'M';
+        BinaryPrimitives.WriteUInt16BigEndian(tiff.AsSpan(2), 42);
+        BinaryPrimitives.WriteUInt32BigEndian(tiff.AsSpan(4), 8);
+        BinaryPrimitives.WriteUInt16BigEndian(tiff.AsSpan(8), 1);
+        BinaryPrimitives.WriteUInt16BigEndian(tiff.AsSpan(10), 0x0132);
+        BinaryPrimitives.WriteUInt16BigEndian(tiff.AsSpan(12), 2);
+        BinaryPrimitives.WriteUInt32BigEndian(tiff.AsSpan(14), (uint)ascii.Length);
+        BinaryPrimitives.WriteUInt32BigEndian(tiff.AsSpan(18), 26);
+        ascii.CopyTo(tiff.AsSpan(26));
+        return tiff;
     }
 
     private static byte[] BuildFff(List<(ushort Type, byte[] Data)> records) {
