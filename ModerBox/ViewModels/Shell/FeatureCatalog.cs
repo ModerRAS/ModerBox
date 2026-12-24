@@ -73,6 +73,11 @@ namespace ModerBox.ViewModels {
                     "工作票贡献度计算",
                     "根据工作票 CSV 计算贡献度并导出 Excel",
                     "Calculator",
+                    FeatureGroup.Scattered),
+                Entry<ThermalLedgerViewModel>(
+                    "红外测温台账",
+                    "读取 FLIR 元数据测温并按 PMS 台账批量转换、合并、修补、重算与比对",
+                    "Document",
                     FeatureGroup.Scattered)
             };
         }

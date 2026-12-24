@@ -50,6 +50,13 @@
   *   生成高质量 PNG/JPG 输出，支持自定义底图和样式。
   *   说明文档：`Docs/电缆走向绘制功能文档.md`
 
+*   🌡️ **红外测温台账（旧 ITMPC 功能移植）**:
+    *   批量把 FLIR 红外 JPG 与 PMS 测温 Excel 对齐：首次/二次转换、按表重命名、合并、重建、重新修补 v1/v2、重算、比对、导入本地库。
+    *   直接读取 FLIR 辐射 JPEG 的元数据与原始热图，用 Planck 常量换算温度（优先 Spot 测点，其次 Area 区域内最高温；无可用测量记录时整幅最高温兜底），不依赖 OCR/PaddleOCR。FLIR 读取/解码/测温已拆为独立可复用库 `ModerBox.Flir`（不依赖台账项目），支持 FLIR T660 的紧凑/多区域测量记录。
+    *   保留旧项目的 24 列台账写入格式、`-99999` 哨兵、距离/发射率/温升/负荷电流默认值规则与 snake_case JSON 兼容。
+    *   GUI 入口：导航“红外测温台账”；CLI：`ModerBox.Cli thermal`（别名 `itmpc`）；MCP：`ThermalTools`。
+    *   说明文档：`Docs/红外测温台账.md`；旧项目调研：`Docs/ITMPC-Public 功能与实现分析.md`；独立 FLIR 库：`ModerBox.Flir/README.md`
+
 ## 🚀 如何开始
 
 ### GUI 版本
@@ -87,6 +94,7 @@ dotnet run -- harmonic --source "C:\data" --target "C:\result.xlsx"
 | `current-diff` / `cd` | 接地极电流差值分析 | `ModerBox.Cli cd --source "C:\data" --target "result.csv"` |
 | `question-bank` / `qb` | 题库格式转换/合并 | `ModerBox.Cli qb merge --sources "bank1.txt" "bank2.xlsx" "bank3.xls" --target "merged.xlsx"` |
 | `cable` / `c` | 电缆走向绘制 | `ModerBox.Cli c --config "config.json"` |
+| `thermal` / `itmpc` | 红外测温台账（FLIR 元数据测温） | `ModerBox.Cli thermal convert --excel "台账.xlsx" --images "C:\photos" --output "C:\result"` |
 
 更多用法请参阅 `ModerBox.Cli/README.md`
 

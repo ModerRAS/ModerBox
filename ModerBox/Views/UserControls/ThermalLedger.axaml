@@ -1,0 +1,125 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:vm="using:ModerBox.ViewModels"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="700"
+             x:DataType="vm:ThermalLedgerViewModel"
+             x:Class="ModerBox.Views.UserControls.ThermalLedger">
+    <Design.DataContext>
+        <vm:ThermalLedgerViewModel/>
+    </Design.DataContext>
+    <ScrollViewer>
+        <StackPanel Margin="20" Spacing="10" MaxWidth="960" HorizontalAlignment="Stretch">
+            <TextBlock Text="红外测温台账（ITMPC）" FontSize="22" FontWeight="Bold"/>
+            <TextBlock TextWrapping="Wrap" Opacity="0.8"
+                       Text="把 FLIR 红外 JPG 与 PMS 测温台账对齐：批量命名复制图片、读取 FLIR 元数据得到温度，并把结果整理成固定列位的 表格数据.xlsx。不移植 OCR；测温优先取 MeasurementInfo 的 Spot 点，其次取 Area 测温区域内的最高温（对应屏显最高/Max，支持 T660 紧凑与多区域记录），没有可用测量记录时再用整幅原始热图换算最大温度兜底。"/>
+
+            <Border Background="#F5F5F5" CornerRadius="6" Padding="12">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="选择操作" FontWeight="SemiBold"/>
+                    <ComboBox ItemsSource="{Binding Operations}"
+                              SelectedItem="{Binding SelectedOperation, Mode=TwoWay}"
+                              DisplayMemberBinding="{Binding DisplayName}"
+                              HorizontalAlignment="Stretch"/>
+                    <TextBlock Text="{Binding SelectedOperation.Description}" TextWrapping="Wrap" Opacity="0.85"/>
+                </StackPanel>
+            </Border>
+
+            <StackPanel Spacing="4">
+                <TextBlock Text="{Binding PrimaryExcelLabel}" FontWeight="SemiBold"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBox Grid.Column="0" Text="{Binding PrimaryExcelText, Mode=TwoWay}"
+                             Watermark="可多选：路径用分号或换行分隔，也可直接粘贴"/>
+                    <Button Grid.Column="1" Margin="6,0,0,0" Content="选择..." Command="{Binding SelectPrimaryExcels}"/>
+                </Grid>
+            </StackPanel>
+
+            <StackPanel Spacing="4" IsVisible="{Binding ShowSecondExcel}">
+                <TextBlock Text="{Binding SecondExcelLabel}" FontWeight="SemiBold"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBox Grid.Column="0" Text="{Binding SecondExcelText, Mode=TwoWay}"
+                             Watermark="可多选：路径用分号或换行分隔"/>
+                    <Button Grid.Column="1" Margin="6,0,0,0" Content="选择..." Command="{Binding SelectSecondExcels}"/>
+                </Grid>
+            </StackPanel>
+
+            <StackPanel Spacing="4" IsVisible="{Binding ShowThirdExcel}">
+                <TextBlock Text="{Binding ThirdExcelLabel}" FontWeight="SemiBold"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBox Grid.Column="0" Text="{Binding ThirdExcelText, Mode=TwoWay}"
+                             Watermark="完整数据 Excel（可多个）"/>
+                    <Button Grid.Column="1" Margin="6,0,0,0" Content="选择..." Command="{Binding SelectThirdExcels}"/>
+                </Grid>
+            </StackPanel>
+
+            <StackPanel Spacing="4" IsVisible="{Binding ShowSourceImages}">
+                <TextBlock Text="{Binding SourceImagesLabel}" FontWeight="SemiBold"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBox Grid.Column="0" Text="{Binding SourceImageFolder, Mode=TwoWay}" Watermark="选择或粘贴图片文件夹路径"/>
+                    <Button Grid.Column="1" Margin="6,0,0,0" Content="选择..." Command="{Binding SelectSourceImages}"/>
+                </Grid>
+            </StackPanel>
+
+            <StackPanel Spacing="4" IsVisible="{Binding ShowFullImages}">
+                <TextBlock Text="{Binding FullImagesLabel}" FontWeight="SemiBold"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBox Grid.Column="0" Text="{Binding FullImageFolder, Mode=TwoWay}" Watermark="完整数据对应的图片文件夹路径"/>
+                    <Button Grid.Column="1" Margin="6,0,0,0" Content="选择..." Command="{Binding SelectFullImages}"/>
+                </Grid>
+            </StackPanel>
+
+            <StackPanel Spacing="4" IsVisible="{Binding ShowOutputFolder}">
+                <TextBlock Text="{Binding OutputFolderLabel}" FontWeight="SemiBold"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBox Grid.Column="0" Text="{Binding OutputFolder, Mode=TwoWay}" Watermark="输出目录（不存在时会创建）"/>
+                    <Button Grid.Column="1" Margin="6,0,0,0" Content="选择..." Command="{Binding SelectOutputFolder}"/>
+                </Grid>
+            </StackPanel>
+
+            <StackPanel Spacing="4" IsVisible="{Binding ShowOutputExcel}">
+                <TextBlock Text="{Binding OutputExcelLabel}" FontWeight="SemiBold"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBox Grid.Column="0" Text="{Binding OutputExcelPath, Mode=TwoWay}" Watermark="输出 .xlsx 路径"/>
+                    <Button Grid.Column="1" Margin="6,0,0,0" Content="选择..." Command="{Binding SelectOutputExcel}"/>
+                </Grid>
+            </StackPanel>
+
+            <Button Margin="0,8,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    Content="{Binding RunButtonText}" Command="{Binding Run}" IsEnabled="{Binding IsNotBusy}"/>
+
+            <TextBlock Text="执行状态" FontWeight="SemiBold" Margin="0,6,0,0"/>
+            <Border Background="#FFFBF0" BorderBrush="#E3C48C" BorderThickness="1" CornerRadius="4" Padding="10" MinHeight="52">
+                <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap"/>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

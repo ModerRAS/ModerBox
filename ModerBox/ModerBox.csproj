@@ -60,6 +60,7 @@
     <ProjectReference Include="..\ModerBox.VideoAnalysis\ModerBox.VideoAnalysis.csproj" />
     <ProjectReference Include="..\ModerBox.ContributionCalculation\ModerBox.ContributionCalculation.csproj" />
     <ProjectReference Include="..\ModerBox.Comtrade.WaveformViewer\ModerBox.Comtrade.WaveformViewer.csproj" />
+    <ProjectReference Include="..\ModerBox.Thermal\ModerBox.Thermal.csproj" />
 
   </ItemGroup>
 

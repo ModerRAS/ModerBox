@@ -23,6 +23,7 @@ namespace ModerBox {
             { typeof(SwitchOperationReportViewModel), () => new SwitchOperationReport() },
             { typeof(CableRoutingViewModel), () => new Views.UserControls.CableRouting() },
             { typeof(VideoAnalysisViewModel), () => new Views.UserControls.VideoAnalysis() },
+            { typeof(ThermalLedgerViewModel), () => new ThermalLedger() },
             { typeof(ContributionCalculationViewModel), () => new Views.UserControls.ContributionCalculation() },
             { typeof(SettingsPageViewModel), () => new SettingsPage() },
             { typeof(LauncherViewModel), () => new FeatureLauncher() },
