@@ -18,6 +18,8 @@
 
   <ItemGroup>
     <Reference Include="System.Drawing" />
+    <!-- Supply the net48 reference assemblies when this project is built from Linux/macOS publish agents. -->
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
   </ItemGroup>
 
 </Project>
