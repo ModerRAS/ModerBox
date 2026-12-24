@@ -86,7 +86,9 @@
     <FlirBridgeBuildDirectory>$(MSBuildProjectDirectory)\..\ModerBox.RoutingConverter.FlirBridge\bin\$(Configuration)\</FlirBridgeBuildDirectory>
   </PropertyGroup>
   <Target Name="BuildFlirBridgeForPublish" BeforeTargets="CopyFlirBridgeToOutput" Condition="'$(DesignTimeBuild)' != 'true' and '$(RuntimeIdentifier)' != ''">
-    <MSBuild Projects="$(MSBuildProjectDirectory)\..\ModerBox.RoutingConverter.FlirBridge\ModerBox.RoutingConverter.FlirBridge.csproj" Targets="Restore;Build" Properties="Configuration=$(Configuration)" RemoveProperties="RuntimeIdentifier;RuntimeIdentifiers;SelfContained;PublishAot;PublishReadyToRun;PublishSingleFile;PublishTrimmed;PublishProfile;Platform;PlatformTarget;OutputPath;OutDir;PublishDir;TargetFramework;TargetFrameworks" />
+    <!-- Restore and Build must be separate evaluations so the generated net48 package props exist before compilation on clean agents. -->
+    <MSBuild Projects="$(MSBuildProjectDirectory)\..\ModerBox.RoutingConverter.FlirBridge\ModerBox.RoutingConverter.FlirBridge.csproj" Targets="Restore" Properties="Configuration=$(Configuration)" RemoveProperties="RuntimeIdentifier;RuntimeIdentifiers;SelfContained;PublishAot;PublishReadyToRun;PublishSingleFile;PublishTrimmed;PublishProfile;Platform;PlatformTarget;OutputPath;OutDir;PublishDir;TargetFramework;TargetFrameworks" />
+    <MSBuild Projects="$(MSBuildProjectDirectory)\..\ModerBox.RoutingConverter.FlirBridge\ModerBox.RoutingConverter.FlirBridge.csproj" Targets="Build" Properties="Configuration=$(Configuration)" RemoveProperties="RuntimeIdentifier;RuntimeIdentifiers;SelfContained;PublishAot;PublishReadyToRun;PublishSingleFile;PublishTrimmed;PublishProfile;Platform;PlatformTarget;OutputPath;OutDir;PublishDir;TargetFramework;TargetFrameworks" />
   </Target>
   <Target Name="CopyFlirBridgeToOutput" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
     <Error Condition="!Exists('$(FlirBridgeBuildDirectory)ModerBox.RoutingConverter.FlirBridge.exe')" Text="FLIR bridge executable was not built: $(FlirBridgeBuildDirectory)ModerBox.RoutingConverter.FlirBridge.exe" />
