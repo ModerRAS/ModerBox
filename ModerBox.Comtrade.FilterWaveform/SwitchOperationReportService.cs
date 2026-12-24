@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Microsoft.EntityFrameworkCore;
 using ModerBox.Comtrade.FilterWaveform.Storage;
 
 namespace ModerBox.Comtrade.FilterWaveform {
@@ -101,13 +100,9 @@ namespace ModerBox.Comtrade.FilterWaveform {
 
             foreach (var dbFile in dbFiles) {
                 try {
-                    using var db = FilterWaveformResultDbContext.Create(dbFile);
-                    var names = db.Results
-                        .AsNoTracking()
-                        .Select(r => r.Name)
-                        .Distinct()
-                        .ToList();
-                    foreach (var name in names) {
+                    using var db = new FilterWaveformDatabase(dbFile);
+                    db.EnsureCompatibleSchema();
+                    foreach (var name in db.GetDistinctNames()) {
                         switchNames.Add(name);
                     }
                 } catch {
@@ -129,13 +124,9 @@ namespace ModerBox.Comtrade.FilterWaveform {
             }
 
             try {
-                using var db = FilterWaveformResultDbContext.Create(dbPath);
-                return db.Results
-                    .AsNoTracking()
-                    .Select(r => r.Name)
-                    .Distinct()
-                    .OrderBy(n => n)
-                    .ToList();
+                using var db = new FilterWaveformDatabase(dbPath);
+                db.EnsureCompatibleSchema();
+                return db.GetDistinctNames();
             } catch {
                 return new List<string>();
             }
@@ -157,13 +148,9 @@ namespace ModerBox.Comtrade.FilterWaveform {
 
             foreach (var dbFile in dbFiles) {
                 try {
-                    using var db = FilterWaveformResultDbContext.Create(dbFile);
+                    using var db = new FilterWaveformDatabase(dbFile);
                     db.EnsureCompatibleSchema();
-                    var rows = db.Results
-                        .AsNoTracking()
-                        .Where(r => r.Time >= startTime && r.Time <= endTime)
-                        .ToList();
-                    allResults.AddRange(rows);
+                    allResults.AddRange(db.QueryResults(startTime, endTime));
                 } catch {
                     // Skip corrupted or inaccessible databases
                 }
@@ -186,12 +173,9 @@ namespace ModerBox.Comtrade.FilterWaveform {
             List<SwitchDataSourceConfig>? dataSourceConfigs) {
             var allResults = new List<FilterWaveformResultEntity>();
             try {
-                using var db = FilterWaveformResultDbContext.Create(dbPath);
+                using var db = new FilterWaveformDatabase(dbPath);
                 db.EnsureCompatibleSchema();
-                allResults = db.Results
-                    .AsNoTracking()
-                    .Where(r => r.Time >= startTime && r.Time <= endTime)
-                    .ToList();
+                allResults = db.QueryResults(startTime, endTime);
             } catch (Exception ex) {
                 throw new InvalidOperationException($"读取 SQLite 数据库失败: {dbPath}", ex);
             }

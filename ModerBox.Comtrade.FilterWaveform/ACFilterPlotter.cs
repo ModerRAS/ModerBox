@@ -23,22 +23,22 @@ namespace ModerBox.Comtrade.FilterWaveform {
         /// <returns>对应的 <see cref="Phase"/> 枚举值。</returns>
         public Phase GetPhase(string name) {
             foreach (var e in _acFilterData) {
-                if (e.PhaseACurrentWave.Equals(name) ||
-                    e.PhaseAVoltageWave.Equals(name) ||
-                    e.PhaseASwitchClose.Equals(name) ||
-                    e.PhaseASwitchOpen.Equals(name)) {
+                if (ChannelNameMatcher.AreEqual(e.PhaseACurrentWave, name) ||
+                    ChannelNameMatcher.AreEqual(e.PhaseAVoltageWave, name) ||
+                    ChannelNameMatcher.AreEqual(e.PhaseASwitchClose, name) ||
+                    ChannelNameMatcher.AreEqual(e.PhaseASwitchOpen, name)) {
                     return Phase.A;
                 } else if (
-                    e.PhaseBCurrentWave.Equals(name) ||
-                    e.PhaseBVoltageWave.Equals(name) ||
-                    e.PhaseBSwitchClose.Equals(name) ||
-                    e.PhaseBSwitchOpen.Equals(name)) {
+                    ChannelNameMatcher.AreEqual(e.PhaseBCurrentWave, name) ||
+                    ChannelNameMatcher.AreEqual(e.PhaseBVoltageWave, name) ||
+                    ChannelNameMatcher.AreEqual(e.PhaseBSwitchClose, name) ||
+                    ChannelNameMatcher.AreEqual(e.PhaseBSwitchOpen, name)) {
                     return Phase.B;
                 } else if (
-                    e.PhaseCCurrentWave.Equals(name) ||
-                    e.PhaseCVoltageWave.Equals(name) ||
-                    e.PhaseCSwitchClose.Equals(name) ||
-                    e.PhaseCSwitchOpen.Equals(name)) {
+                    ChannelNameMatcher.AreEqual(e.PhaseCCurrentWave, name) ||
+                    ChannelNameMatcher.AreEqual(e.PhaseCVoltageWave, name) ||
+                    ChannelNameMatcher.AreEqual(e.PhaseCSwitchClose, name) ||
+                    ChannelNameMatcher.AreEqual(e.PhaseCSwitchOpen, name)) {
                     return Phase.C;
                 }
             }

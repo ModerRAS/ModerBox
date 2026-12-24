@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:vm="using:ModerBox.ViewModels"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             x:DataType="vm:SettingsPageViewModel"
+             x:Class="ModerBox.Views.UserControls.SettingsPage">
+    <Design.DataContext>
+        <vm:SettingsPageViewModel/>
+    </Design.DataContext>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="20" Spacing="8" MaxWidth="720" HorizontalAlignment="Left">
+            <TextBlock FontSize="24" FontWeight="SemiBold" Text="设置" />
+
+            <TextBlock Margin="0 16 0 0" FontSize="18" FontWeight="SemiBold" Text="检查更新" />
+            <TextBlock Text="{Binding Log}" TextWrapping="Wrap" />
+            <StackPanel Margin="0 4" Orientation="Horizontal" Spacing="10">
+                <Button Command="{Binding CheckUpdate}" Content="检查更新" />
+                <Button Command="{Binding CheckUpdateBackRoute}" Content="检查更新（备用源）" />
+            </StackPanel>
+
+            <TextBlock Margin="0 16 0 0" FontSize="18" FontWeight="SemiBold" Text="开机自启" />
+            <TextBlock TextWrapping="Wrap" Opacity="0.8"
+                       Text="登录 Windows 后自动启动 ModerBox 并最小化到系统托盘。" />
+            <CheckBox Margin="0 4" IsChecked="{Binding AutoStartEnabled, Mode=TwoWay}" IsEnabled="{Binding IsAutoStartSupported}"
+                      Content="开机后自动启动 ModerBox" />
+            <TextBlock Text="{Binding AutoStartStatusText}" TextWrapping="Wrap" />
+
+            <TextBlock Margin="0 16 0 0" FontSize="18" FontWeight="SemiBold" Text="系统托盘" />
+            <TextBlock TextWrapping="Wrap" Opacity="0.8"
+                       Text="关闭主窗口时程序会最小化到系统托盘；左键单击托盘图标可显示主窗口，右键菜单可以显示主窗口或退出程序。" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

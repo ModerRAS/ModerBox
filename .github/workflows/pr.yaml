@@ -18,7 +18,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v3
+        uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
 
@@ -31,6 +31,26 @@ jobs:
       - name: Build Native
         run: dotnet publish ModerBox/ModerBox.csproj -p:PublishProfile=native -r win-x64 --configuration Release
 
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          $innoDir = Join-Path $env:RUNNER_TEMP "InnoSetup6"
+          $iscc = Join-Path $innoDir "ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            Invoke-WebRequest -Uri "https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe" -OutFile "innosetup.exe"
+            Start-Process -FilePath ".\innosetup.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/SP-","/CURRENTUSER","/DIR=$innoDir" -Wait
+          }
+          if (-not (Test-Path $iscc)) { throw "Inno Setup compiler not found at $iscc" }
+      - name: Build Installer
+        shell: pwsh
+        run: |
+          $innoDir = Join-Path $env:RUNNER_TEMP "InnoSetup6"
+          $iscc = Join-Path $innoDir "ISCC.exe"
+          $publishDir = Join-Path $PWD "ModerBox\bin\Release\net10.0\win-x64\publish"
+          if (-not (Test-Path $publishDir)) { throw "Publish output not found: $publishDir" }
+          New-Item -ItemType Directory -Force -Path "dist" | Out-Null
+          & $iscc "installer\ModerBox.iss" "/DMyAppVersion=0.0.0" "/DMyChannel=nightly" "/DMyPublishDir=$publishDir" "/DMyOutputDir=$PWD\dist"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed" }
       - name: Run Tests with Coverage
         run: dotnet test --no-build --configuration Release --collect:"XPlat Code Coverage"
 

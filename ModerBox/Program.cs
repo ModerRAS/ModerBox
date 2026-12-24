@@ -1,8 +1,6 @@
-﻿using Avalonia;
+using Avalonia;
 using Avalonia.ReactiveUI;
 using System;
-using Velopack.Sources;
-using Velopack;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,7 +16,6 @@ namespace ModerBox {
         [STAThread]
         public static void Main(string[] args) {
             System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
-            VelopackApp.Build().Run();
             Env.host = Host.CreateDefaultBuilder()
                 .ConfigureServices(service => {
                     service.AddSingleton(service);

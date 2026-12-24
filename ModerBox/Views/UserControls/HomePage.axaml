@@ -12,9 +12,9 @@
 		<vm:HomePageViewModel/>
 
 	</Design.DataContext>
-	<StackPanel Margin="20">
-		<TextBlock Margin="0 5" Text="{Binding Log}"></TextBlock>
-		<Button Command="{Binding CheckUpdate}">检查更新</Button>
-		<Button Command="{Binding CheckUpdateBackRoute}">检查更新（备用源）</Button>
+	<StackPanel Margin="20" Spacing="8">
+		<TextBlock FontSize="28" FontWeight="SemiBold" Text="ModerBox" />
+		<TextBlock FontSize="16" Text="电力系统工具箱" />
+		<TextBlock Margin="0 12 0 0" Opacity="0.75" Text="请从左侧选择功能；检查更新与开机自启已移至“设置”页面。" />
 	</StackPanel>
 </UserControl>

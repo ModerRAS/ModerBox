@@ -108,4 +108,4 @@ public class CurrentDifferenceAnalysisFacade {
 - **ReactiveUI** + CommunityToolkit.Mvvm - MVVM
 - **ClosedXML** - Excel 操作
 - **ScottPlot.Avalonia** - 波形图表
-- **Velopack** - 应用更新
+- **Inno Setup** - Windows 安装包；内置更新器检查 GitHub Releases 与镜像清单

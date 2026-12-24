@@ -1,4 +1,4 @@
-﻿using Avalonia;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
@@ -13,6 +13,7 @@ using System.Reactive;
 using System.Text;
 using System.Threading.Tasks;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using ModerBox.Comtrade.FilterWaveform;
 using ModerBox.Services.Scheduling;
 using ModerBox.Services.Watching;
@@ -193,6 +194,21 @@ namespace ModerBox.ViewModels {
             private set => this.RaiseAndSetIfChanged(ref _realtimeStatusText, value);
         }
 
+        private string _runStatusText = string.Empty;
+        public string RunStatusText {
+            get => _runStatusText;
+            private set => this.RaiseAndSetIfChanged(ref _runStatusText, value);
+        }
+
+        private bool _autoStartRealtime = true;
+        public bool AutoStartRealtime {
+            get => _autoStartRealtime;
+            set {
+                this.RaiseAndSetIfChanged(ref _autoStartRealtime, value);
+                if (_settingsLoaded) SaveSettings();
+            }
+        }
+
         public bool CanStartSchedule => !IsScheduleRunning && !IsRealtimeRunning && !string.IsNullOrWhiteSpace(SourceFolder) && !string.IsNullOrWhiteSpace(TargetFile);
         public bool CanStopSchedule => IsScheduleRunning;
         public bool CanStartRealtime => !IsRealtimeRunning && !IsScheduleRunning && !string.IsNullOrWhiteSpace(SourceFolder) && !string.IsNullOrWhiteSpace(TargetFile);
@@ -245,6 +261,9 @@ namespace ModerBox.ViewModels {
             StartRealtime = ReactiveCommand.CreateFromTask(StartRealtimeTask, canStartRealtime);
             StopRealtime = ReactiveCommand.CreateFromTask(StopRealtimeTask, canStopRealtime);
             LoadSettings();
+            if (AutoStartRealtime) {
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = AutoStartRealtimeAsync());
+            }
         }
 
         private async Task SelectSourceTask() {
@@ -273,6 +292,7 @@ namespace ModerBox.ViewModels {
 
         private async Task RunCalculateInternalAsync(bool openExplorerAfterDone) {
             Progress = 0;
+            RunStatusText = "正在处理...";
             await Task.Run(async () => {
                 try {
                     await FilterWaveformStreamingFacade.ExecuteToExcelWithSqliteAsync(
@@ -284,10 +304,15 @@ namespace ModerBox.ViewModels {
                         (processed, total) => Progress = (int)(processed * 100.0 / Math.Max(1, total)));
 
                     Progress = ProgressMax;
+                    RunStatusText = "处理完成";
                     if (openExplorerAfterDone) {
                         TargetFile.OpenFileWithExplorer();
                     }
-                } catch {
+                } catch (FilterWaveformExcelExportException ex) {
+                    RunStatusText = ex.Message;
+                } catch (Exception ex) {
+                    RunStatusText = $"处理失败: {ex.Message}";
+                    FilterWaveformLog.Error(TargetFile, $"批量处理失败：{ex.Message}", ex);
                 }
             });
         }
@@ -362,6 +387,23 @@ namespace ModerBox.ViewModels {
             RealtimeStatusText = "实时监视已停止";
         }
 
+        private async Task AutoStartRealtimeAsync() {
+            try {
+                if (!AutoStartRealtime || IsRealtimeRunning || IsScheduleRunning) {
+                    return;
+                }
+
+                if (string.IsNullOrWhiteSpace(SourceFolder) || string.IsNullOrWhiteSpace(TargetFile)) {
+                    RealtimeStatusText = "实时监视未自动启动：请先配置波形路径和输出路径";
+                    return;
+                }
+
+                await StartRealtimeTask();
+            } catch (Exception ex) {
+                RealtimeStatusText = $"实时监视自动启动失败: {ex.Message}";
+            }
+        }
+
         private async Task<IStorageFolder?> DoOpenFolderPickerAsync() {
             // For learning purposes, we opted to directly get the reference
             // for StorageProvider APIs here inside the ViewModel.
@@ -405,7 +447,7 @@ namespace ModerBox.ViewModels {
             try {
                 if (File.Exists(_settingsPath)) {
                     var json = File.ReadAllText(_settingsPath);
-                    var saved = System.Text.Json.JsonSerializer.Deserialize<FilterWaveformSettings>(json);
+                    var saved = JsonSerializer.Deserialize(json, FilterWaveformSettingsJsonContext.Default.FilterWaveformSettings);
                     if (saved is not null) {
                         SourceFolder = saved.SourceFolder ?? SourceFolder;
                         TargetFile = saved.TargetFile ?? TargetFile;
@@ -434,6 +476,7 @@ namespace ModerBox.ViewModels {
                         if (saved.RealtimeQuietMinutes.HasValue) {
                             RealtimeQuietMinutes = saved.RealtimeQuietMinutes.Value;
                         }
+                        AutoStartRealtime = saved.AutoStartRealtime;
                     }
                 }
             } catch { }
@@ -457,9 +500,10 @@ namespace ModerBox.ViewModels {
                     ScheduleWeekDay = SelectedWeekDay.Value,
                     ScheduleHour = ScheduleHour,
                     ScheduleMinute = ScheduleMinute,
-                    RealtimeQuietMinutes = RealtimeQuietMinutes
+                    RealtimeQuietMinutes = RealtimeQuietMinutes,
+                    AutoStartRealtime = AutoStartRealtime
                 };
-                var json = System.Text.Json.JsonSerializer.Serialize(data);
+                var json = JsonSerializer.Serialize(data, FilterWaveformSettingsJsonContext.Default.FilterWaveformSettings);
                 File.WriteAllText(_settingsPath, json);
             } catch { }
         }
@@ -472,20 +516,6 @@ namespace ModerBox.ViewModels {
             return Math.Min(defaultMax, cpu);
         }
 
-        private class FilterWaveformSettings {
-            public string? SourceFolder { get; set; }
-            public string? TargetFile { get; set; }
-            public bool UseNewAlgorithm { get; set; } = true;
-            public int IoWorkerCount { get; set; }
-            public int ProcessWorkerCount { get; set; }
-
-            public ScheduleRecurrence? ScheduleMode { get; set; }
-            public DayOfWeek? ScheduleWeekDay { get; set; }
-            public int? ScheduleHour { get; set; }
-            public int? ScheduleMinute { get; set; }
-            public int? RealtimeQuietMinutes { get; set; }
-        }
-
         public readonly record struct ScheduleModeOption(string Display, ScheduleRecurrence Value) {
             public override string ToString() => Display;
         }
@@ -494,5 +524,25 @@ namespace ModerBox.ViewModels {
             public override string ToString() => Display;
         }
 
+    }
+
+    internal sealed class FilterWaveformSettings {
+        public string? SourceFolder { get; set; }
+        public string? TargetFile { get; set; }
+        public bool UseNewAlgorithm { get; set; } = true;
+        public int IoWorkerCount { get; set; }
+        public int ProcessWorkerCount { get; set; }
+
+        public ScheduleRecurrence? ScheduleMode { get; set; }
+        public DayOfWeek? ScheduleWeekDay { get; set; }
+        public int? ScheduleHour { get; set; }
+        public int? ScheduleMinute { get; set; }
+        public int? RealtimeQuietMinutes { get; set; }
+        public bool AutoStartRealtime { get; set; } = true;
+    }
+
+    [JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
+    [JsonSerializable(typeof(FilterWaveformSettings))]
+    internal partial class FilterWaveformSettingsJsonContext : JsonSerializerContext {
     }
 }

@@ -5,7 +5,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
-using Microsoft.EntityFrameworkCore;
 
 namespace ModerBox.Comtrade.FilterWaveform.Storage {
     public sealed class FilterWaveformResultStore : IAsyncDisposable {
@@ -27,7 +26,7 @@ namespace ModerBox.Comtrade.FilterWaveform.Storage {
             });
         }
 
-        public async Task InitializeAsync(bool overwriteExisting = true) {
+        public Task InitializeAsync(bool overwriteExisting = true) {
             var dir = Path.GetDirectoryName(_dbPath);
             if (!string.IsNullOrWhiteSpace(dir)) {
                 Directory.CreateDirectory(dir);
@@ -37,12 +36,13 @@ namespace ModerBox.Comtrade.FilterWaveform.Storage {
                 File.Delete(_dbPath);
             }
 
-            using (var db = FilterWaveformResultDbContext.Create(_dbPath)) {
-                await db.Database.EnsureCreatedAsync(_cts.Token);
+            using (var db = new FilterWaveformDatabase(_dbPath)) {
+                db.EnsureCreated();
                 db.EnsureCompatibleSchema();
             }
 
             _consumer = Task.Run(ConsumeAsync, _cts.Token);
+            return Task.CompletedTask;
         }
 
         public ValueTask EnqueueResultAsync(ACFilterSheetSpec spec, string? imagePath = null, string? sourceCfgPath = null) {
@@ -87,72 +87,61 @@ namespace ModerBox.Comtrade.FilterWaveform.Storage {
         }
 
         public List<ACFilterSheetSpec> ReadAllForExport() {
-            using var db = FilterWaveformResultDbContext.Create(_dbPath);
+            using var db = new FilterWaveformDatabase(_dbPath);
             db.EnsureCompatibleSchema();
-            var rows = db.Results
-                .OrderBy(r => r.Time)
-                .ThenBy(r => r.Name)
-                .AsEnumerable()
-                .Select(r => new ACFilterSheetSpec {
-                    Name = r.Name,
-                    Time = r.Time,
-                    SwitchType = r.SwitchType,
-                    WorkType = r.WorkType,
-                    PhaseATimeInterval = r.PhaseATimeInterval,
-                    PhaseBTimeInterval = r.PhaseBTimeInterval,
-                    PhaseCTimeInterval = r.PhaseCTimeInterval,
-                    PhaseAVoltageZeroCrossingDiff = r.PhaseAVoltageZeroCrossingDiff,
-                    PhaseBVoltageZeroCrossingDiff = r.PhaseBVoltageZeroCrossingDiff,
-                    PhaseCVoltageZeroCrossingDiff = r.PhaseCVoltageZeroCrossingDiff,
-                    PhaseAClosingResistorDurationMs = r.PhaseAClosingResistorDurationMs,
-                    PhaseBClosingResistorDurationMs = r.PhaseBClosingResistorDurationMs,
-                    PhaseCClosingResistorDurationMs = r.PhaseCClosingResistorDurationMs,
-                    SignalPicture = Array.Empty<byte>()
-                })
-                .ToList();
-
-            return rows;
+            var rows = db.GetResultsOrderedByTimeAndName();
+            return rows.Select(r => new ACFilterSheetSpec {
+                Name = r.Name,
+                Time = r.Time,
+                SwitchType = r.SwitchType,
+                WorkType = r.WorkType,
+                PhaseATimeInterval = r.PhaseATimeInterval,
+                PhaseBTimeInterval = r.PhaseBTimeInterval,
+                PhaseCTimeInterval = r.PhaseCTimeInterval,
+                PhaseAVoltageZeroCrossingDiff = r.PhaseAVoltageZeroCrossingDiff,
+                PhaseBVoltageZeroCrossingDiff = r.PhaseBVoltageZeroCrossingDiff,
+                PhaseCVoltageZeroCrossingDiff = r.PhaseCVoltageZeroCrossingDiff,
+                PhaseAClosingResistorDurationMs = r.PhaseAClosingResistorDurationMs,
+                PhaseBClosingResistorDurationMs = r.PhaseBClosingResistorDurationMs,
+                PhaseCClosingResistorDurationMs = r.PhaseCClosingResistorDurationMs,
+                SignalPicture = Array.Empty<byte>()
+            }).ToList();
         }
 
         private async Task ConsumeAsync() {
-            using var db = FilterWaveformResultDbContext.Create(_dbPath);
+            using var db = new FilterWaveformDatabase(_dbPath);
             db.EnsureCompatibleSchema();
-            db.ChangeTracker.AutoDetectChangesEnabled = false;
 
-            var pending = 0;
-
+            var pending = new List<StoreItem>(DefaultBatchSize);
             await foreach (var item in _channel.Reader.ReadAllAsync(_cts.Token)) {
-                var itemPending = 0;
-                if (item.Result is not null) {
-                    db.Results.Add(item.Result);
-                    itemPending++;
-                }
-
-                if (item.Processed is not null) {
-                    // Upsert by CfgPath, including entities already tracked in the current batch.
-                    var existing = db.ProcessedFiles.Local.FirstOrDefault(p => p.CfgPath == item.Processed.CfgPath)
-                        ?? await db.ProcessedFiles.FirstOrDefaultAsync(p => p.CfgPath == item.Processed.CfgPath, _cts.Token);
-                    if (existing is null) {
-                        db.ProcessedFiles.Add(item.Processed);
-                    } else {
-                        existing.Status = item.Processed.Status;
-                        existing.LastUpdatedUtc = item.Processed.LastUpdatedUtc;
-                        existing.Note = item.Processed.Note;
-                    }
-                    itemPending++;
-                }
-
-                pending += itemPending;
-                if (pending >= DefaultBatchSize) {
-                    await db.SaveChangesAsync(_cts.Token);
-                    db.ChangeTracker.Clear();
-                    pending = 0;
+                pending.Add(item);
+                if (pending.Count >= DefaultBatchSize) {
+                    SaveBatch(db, pending);
+                    pending.Clear();
                 }
             }
 
-            if (pending > 0) {
-                await db.SaveChangesAsync(_cts.Token);
-                db.ChangeTracker.Clear();
+            if (pending.Count > 0) {
+                SaveBatch(db, pending);
+                pending.Clear();
+            }
+        }
+
+        private static void SaveBatch(FilterWaveformDatabase db, List<StoreItem> items) {
+            db.BeginTransaction();
+            try {
+                foreach (var item in items) {
+                    if (item.Result is not null) {
+                        db.AddResult(item.Result);
+                    }
+                    if (item.Processed is not null) {
+                        db.UpsertProcessed(item.Processed);
+                    }
+                }
+                db.CommitTransaction();
+            } catch {
+                db.RollbackTransaction();
+                throw;
             }
         }
 

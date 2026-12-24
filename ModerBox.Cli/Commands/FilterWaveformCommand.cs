@@ -3,6 +3,8 @@ using System.CommandLine.Invocation;
 using Spectre.Console;
 using ModerBox.Comtrade.FilterWaveform;
 using ModerBox.Cli.Infrastructure;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace ModerBox.Cli.Commands;
 
@@ -64,7 +66,7 @@ public static class FilterWaveformCommand
             if (!Directory.Exists(source))
             {
                 if (isJson)
-                    JsonOutputWriter.Write(new { success = false, error = $"目录不存在: {source}" });
+                    WriteJson(new FilterWaveformJsonResult { Success = false, Error = $"目录不存在: {source}" });
                 else
                     AnsiConsole.MarkupLine($"[red]错误: 目录不存在: {source}[/]");
                 context.ExitCode = ExitCodes.Error;
@@ -110,7 +112,7 @@ public static class FilterWaveformCommand
                     });
 
                 if (isJson)
-                    JsonOutputWriter.Write(new { success = true, totalFiles, processedFiles });
+                    WriteJson(new FilterWaveformJsonResult { Success = true, TotalFiles = totalFiles, ProcessedFiles = processedFiles });
                 else
                 {
                     AnsiConsole.MarkupLine($"[green]✓ 滤波器分合闸波形检测完成![/]");
@@ -121,7 +123,7 @@ public static class FilterWaveformCommand
             catch (Exception ex)
             {
                 if (isJson)
-                    JsonOutputWriter.Write(new { success = false, error = ex.Message });
+                    WriteJson(new FilterWaveformJsonResult { Success = false, Error = ex.Message });
                 else
                     AnsiConsole.MarkupLine($"[red]错误: {ex.Message}[/]");
                 context.ExitCode = ExitCodes.Error;
@@ -130,4 +132,28 @@ public static class FilterWaveformCommand
 
         return command;
     }
+
+    private static void WriteJson(FilterWaveformJsonResult result) {
+        var json = JsonSerializer.Serialize(result, FilterWaveformJsonContext.Default.FilterWaveformJsonResult);
+        Console.Out.Write(json);
+    }
+}
+
+internal sealed class FilterWaveformJsonResult {
+    [JsonPropertyName("success")]
+    public bool Success { get; set; }
+
+    [JsonPropertyName("error")]
+    public string? Error { get; set; }
+
+    [JsonPropertyName("totalFiles")]
+    public int? TotalFiles { get; set; }
+
+    [JsonPropertyName("processedFiles")]
+    public int? ProcessedFiles { get; set; }
+}
+
+[JsonSourceGenerationOptions(WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+[JsonSerializable(typeof(FilterWaveformJsonResult))]
+internal partial class FilterWaveformJsonContext : JsonSerializerContext {
 }
